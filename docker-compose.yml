@@ -1,0 +1,31 @@
+
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend:/app
+    networks:
+      - wellness-net
+
+  frontend:
+    build: ./psych-chatbot-frontend
+    ports:
+      - "5173:5173"
+    env_file:
+      - ./psych-chatbot-frontend/.env
+    stdin_open: true # For Vite HMR
+    tty: true
+    depends_on:
+      - backend
+    networks:
+      - wellness-net
+
+networks:
+  wellness-net:
+    driver: bridge
