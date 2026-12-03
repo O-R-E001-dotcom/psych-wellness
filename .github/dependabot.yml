@@ -5,9 +5,18 @@ updates:
     directory: "/backend"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     labels: ["dependencies", "backend"]
     groups:
+      # transformers, huggingface_hub, torch and safetensors must move together:
+      # bumping only one produces an unsatisfiable pip resolution in CI.
+      huggingface-stack:
+        patterns:
+          - "transformers"
+          - "huggingface-hub"
+          - "huggingface_hub"
+          - "torch"
+          - "safetensors"
       python-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
@@ -16,9 +25,23 @@ updates:
     directory: "/psych-chatbot-frontend"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     labels: ["dependencies", "frontend"]
     groups:
+      # ESLint 10 requires @eslint/js 10 and matching plugins in the same PR.
+      eslint-stack:
+        patterns:
+          - "eslint"
+          - "@eslint/js"
+          - "eslint-plugin-react-hooks"
+          - "eslint-plugin-react-refresh"
+          - "globals"
+      # Vite 8 is blocked by the Tailwind Vite plugin's peer range.
+      vite-stack:
+        patterns:
+          - "vite"
+          - "@vitejs/plugin-react"
+          - "@tailwindcss/vite"
       frontend-minor:
         patterns: ["*"]
         update-types: ["minor", "patch"]
@@ -28,15 +51,26 @@ updates:
     schedule:
       interval: "weekly"
     labels: ["dependencies", "docker"]
+    groups:
+      docker-all:
+        patterns: ["*"]
 
   - package-ecosystem: "docker"
     directory: "/psych-chatbot-frontend"
     schedule:
       interval: "weekly"
     labels: ["dependencies", "docker"]
+    groups:
+      docker-all:
+        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 3
     labels: ["dependencies", "ci"]
+    groups:
+      # Action majors share the workflow file; one PR avoids merge conflicts.
+      actions-all:
+        patterns: ["*"]
