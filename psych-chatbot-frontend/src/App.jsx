@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import ChatInterface from "./features/chat/ChatInterface";
 import TherapeuticVisual from "./features/chat/TherapeuticVisual";
@@ -281,20 +281,23 @@ const App = () => {
   const { isInstallable, handleInstallClick } = usePWAInstall();
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const userIdRef = useRef(null);
   const dispatch = useDispatch();
 
   useEffect(() => {
     let mounted = true;
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
+        userIdRef.current = data.session?.user?.id ?? null;
         setSession(data.session);
         setAuthLoading(false);
       }
     });
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
-        const prevUserId = session?.user?.id;
-        const nextUserId = newSession?.user?.id;
+        const prevUserId = userIdRef.current;
+        const nextUserId = newSession?.user?.id ?? null;
+        userIdRef.current = nextUserId;
         setSession(newSession);
         setAuthLoading(false);
         if (prevUserId && prevUserId !== nextUserId) {
@@ -313,18 +316,16 @@ const App = () => {
       mounted = false;
       subscription?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
-    // 1. Ask for permission on mount
+    // Ask for permission on mount; browsers may defer until a user gesture.
     requestNotificationPermission();
   }, []);
 
   useEffect(() => {
-    // 2. Schedule reminder logic based on current entries
-    if (entries.length >= 0) {
-      scheduleReminder(entries);
-    }
+    // Schedule the evening reminder and clean it up when entries change.
+    return scheduleReminder(entries);
   }, [entries]);
 
   const userId = session?.user?.id;
@@ -442,10 +443,7 @@ const App = () => {
         >
           Privacy Policy
         </button>
-        <span>
-          © 2026 SoulSync A2026 SoulSync AI Wellness • Built with care in
-          Nigeria 🇳🇬I
-        </span>
+        <span>© 2026 SoulSync AI Wellness • Built with care in Nigeria 🇳🇬</span>
       </footer>
     </div>
   );

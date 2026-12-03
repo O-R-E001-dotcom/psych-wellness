@@ -1,22 +1,43 @@
-
-import { useSelector } from 'react-redux';
+import { useSelector } from "react-redux";
 
 const themes = {
-  joy: { img: 'https://images.unsplash.com/photo-1470252649358-96949c73e794?auto=format&fit=crop&q=80&w=800', msg: 'The world blooms with you.' },
-  sadness: { img: 'https://images.unsplash.com/photo-1494500764479-0c8f2919a3d8?auto=format&fit=crop&q=80&w=800', msg: 'Rest in the quiet calm of the water.' },
-  fear: { img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&q=80&w=800', msg: 'The forest is deep and steady. Breathe.' },
-  neutral: { img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=800', msg: 'A moment of peace for your soul.' }
+  joy: {
+    gradient: "from-amber-100 via-yellow-50 to-white",
+    msg: "The world blooms with you.",
+  },
+  sadness: {
+    gradient: "from-sky-100 via-blue-50 to-white",
+    msg: "Rest in the quiet calm of the water.",
+  },
+  fear: {
+    gradient: "from-violet-100 via-purple-50 to-white",
+    msg: "The forest is deep and steady. Breathe.",
+  },
+  anger: {
+    gradient: "from-rose-100 via-red-50 to-white",
+    msg: "Mountains stay steady through the storm.",
+  },
+  neutral: {
+    gradient: "from-slate-100 via-slate-50 to-white",
+    msg: "A moment of peace for your soul.",
+  },
 };
 
 const TherapeuticVisual = () => {
-  const emotion = useSelector(state => state.chat.currentEmotion);
+  const emotion = useSelector((state) => state.chat.currentEmotion);
   const theme = themes[emotion] || themes.neutral;
 
   return (
-    <div className="relative rounded-3xl overflow-hidden shadow-lg h-64 mb-6 transition-all duration-1000">
-      <img src={theme.img} alt="Therapeutic Visual" className="w-full h-full object-cover" />
-      <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/60 to-transparent">
-        <p className="text-white italic text-sm text-center">{theme.msg}</p>
+    <div
+      className={`relative rounded-3xl overflow-hidden shadow-sm border border-white h-64 mb-6 transition-colors duration-1000 bg-gradient-to-br ${theme.gradient}`}
+      aria-label={theme.msg}
+    >
+      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/40 blur-2xl" />
+      <div className="absolute -left-12 bottom-0 h-48 w-48 rounded-full bg-white/30 blur-2xl" />
+      <div className="absolute inset-0 flex items-end p-6">
+        <p className="text-slate-700 italic text-sm leading-relaxed">
+          {theme.msg}
+        </p>
       </div>
     </div>
   );

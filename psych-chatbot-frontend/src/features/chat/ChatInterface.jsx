@@ -5,6 +5,7 @@ import { postMessage, addLocalMessage } from "./chatSlice";
 const ChatWindow = ({ userId }) => {
   const [input, setInput] = useState("");
   const [listening, setListening] = useState(false);
+  const lang = "en-NG";
   const consentKey = userId ? `soulsync_consent_${userId}` : "soulsync_consent";
   const [hasConsented, setHasConsented] = useState(
     localStorage.getItem(consentKey) === "true",
@@ -14,16 +15,21 @@ const ChatWindow = ({ userId }) => {
   const scrollRef = useRef();
 
   // Get state from Redux
-  const { history, loading, isEmergency, currentEmotion } = useSelector(
+  const { history, loading, isEmergency, currentEmotion, error } = useSelector(
     (state) => state.chat,
   );
 
   const getEmotionClass = (emotion) => {
     const map = {
       joy: "bg-joy",
+      surprise: "bg-joy",
       sadness: "bg-sadness",
+      loneliness: "bg-sadness",
+      stress: "bg-sadness",
       fear: "bg-fear",
       anger: "bg-anger",
+      disgust: "bg-neutral",
+      confusion: "bg-neutral",
     };
     return map[emotion] || "bg-neutral";
   };
@@ -180,8 +186,12 @@ const ChatWindow = ({ userId }) => {
             Send
           </button>
         </div>
+        {error && (
+          <p className="text-[11px] text-center text-red-600 mt-2">{error}</p>
+        )}
         <p className="text-[10px] text-center text-gray-400 mt-2">
-          Your conversation is encrypted and private.
+          Your conversations are private to your account. SoulSync is not a
+          medical service.
         </p>
       </form>
 

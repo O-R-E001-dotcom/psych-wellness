@@ -11,9 +11,6 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
-
 const MoodDashboard = ({ userId }) => {
   const dispatch = useDispatch();
   const { entries, loading } = useSelector((state) => state.journal);
@@ -25,17 +22,30 @@ const MoodDashboard = ({ userId }) => {
 
   const downloadPDF = async () => {
     const element = reportRef.current;
-    const canvas = await html2canvas(element, { scale: 2 }); // High quality
-    const data = canvas.toDataURL("image/png");
+    if (!element) return;
 
-    const pdf = new jsPDF("p", "mm", "a4");
-    const imgProps = pdf.getImageProperties(data);
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+    try {
+      // Load the heavy PDF libraries only when the user asks for an export.
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import("html2canvas"),
+        import("jspdf"),
+      ]);
 
-    pdf.text("SoulSync Wellness Report", 10, 10);
-    pdf.addImage(data, "PNG", 0, 15, pdfWidth, pdfHeight);
-    pdf.save(`SoulSync_Report_${new Date().toLocaleDateString()}.pdf`);
+      const canvas = await html2canvas(element, { scale: 2 });
+      const data = canvas.toDataURL("image/png");
+
+      const pdf = new jsPDF("p", "mm", "a4");
+      const imgProps = pdf.getImageProperties(data);
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+      pdf.text("SoulSync Wellness Report", 10, 10);
+      pdf.addImage(data, "PNG", 0, 15, pdfWidth, pdfHeight);
+      pdf.save(`SoulSync_Report_${new Date().toLocaleDateString()}.pdf`);
+    } catch (error) {
+      console.error("PDF export failed", error);
+      alert("Could not create the PDF. Please try again.");
+    }
   };
 
   // Format data for the chart (taking last 7 entries)

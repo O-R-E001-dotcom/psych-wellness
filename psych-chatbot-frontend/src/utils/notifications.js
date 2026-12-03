@@ -1,34 +1,44 @@
-
 export const requestNotificationPermission = async () => {
   if (!("Notification" in window)) {
     console.log("This browser does not support notifications.");
     return;
   }
 
-  if (Notification.permission !== "granted") {
-    await Notification.requestPermission();
+  if (Notification.permission === "default") {
+    try {
+      await Notification.requestPermission();
+    } catch (error) {
+      console.log("Notification permission request failed:", error);
+    }
   }
 };
 
+/**
+ * Schedule a single evening reminder and return a cleanup function.
+ * Without push infrastructure this only fires while the app is open.
+ */
 export const scheduleReminder = (entries) => {
-  // Check if user already posted today
+  if (!("Notification" in window)) return () => {};
+
   const today = new Date().toDateString();
-  const hasPostedToday = entries.some(
-    (e) => new Date(e.created_at).toDateString() === today
+  const hasPostedToday = (entries || []).some(
+    (entry) => new Date(entry.created_at).toDateString() === today
   );
+  if (hasPostedToday) return () => {};
 
-  if (hasPostedToday) return;
+  const now = new Date();
+  const target = new Date();
+  target.setHours(20, 0, 0, 0);
+  if (target <= now) target.setDate(target.getDate() + 1);
 
-  // Check every hour if it's 8:00 PM (20:00)
-  const checkTime = setInterval(() => {
-    const now = new Date();
-    if (now.getHours() === 20 && Notification.permission === "granted") {
+  const timeout = setTimeout(() => {
+    if (Notification.permission === "granted") {
       new Notification("SoulSync Reflection Time 🌙", {
         body: "How was your day? Take a moment to log your gratitude before sleep.",
-        icon: "/favicon.ico",
+        icon: "/icon.svg",
       });
-      // Ensure we don't spam the user
-      clearInterval(checkTime);
     }
-  }, 3600000); // Check every hour
+  }, target.getTime() - now.getTime());
+
+  return () => clearTimeout(timeout);
 };

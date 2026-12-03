@@ -13,6 +13,9 @@ export const postMessage = createAsyncThunk(
       if (!accessToken) {
         throw new Error('Not authenticated');
       }
+      if (!API_URL) {
+        throw new Error('Backend URL is not configured');
+      }
 
       const response = await fetch(`${API_URL}/chat`, {
         method: 'POST',
@@ -21,17 +24,16 @@ export const postMessage = createAsyncThunk(
           'Authorization': `Bearer ${accessToken}`
         },
         body: JSON.stringify({ message })
-      })
+      });
 
-    if (!response.ok) {
-        throw new Error('Failed to get response')
-    }
-      
-    const data = await response.json()
-      return data
-      
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.detail || 'Failed to get response');
+      }
+
+      return await response.json();
     } catch (error) {
-      return rejectWithValue(error.message)
+      return rejectWithValue(error.message);
     }
   }
 );
@@ -44,6 +46,9 @@ export const fetchChatHistory = createAsyncThunk(
       const accessToken = sessionData?.session?.access_token;
       if (!accessToken) {
         throw new Error('Not authenticated');
+      }
+      if (!API_URL) {
+        throw new Error('Backend URL is not configured');
       }
 
       const response = await fetch(`${API_URL}/chat/history`, {
@@ -68,7 +73,6 @@ const chatSlice = createSlice({
     loading: false,
     isEmergency: false,
     emergencyResources: [],
-    loading: false,
     error: null,
   },
 

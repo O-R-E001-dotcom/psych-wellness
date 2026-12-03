@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SoulSync">
+  <rect width="512" height="512" rx="112" fill="#0d9488"/>
+  <path d="M256 392s-120-73-120-158c0-44 34-78 76-78 28 0 53 16 66 40 13-24 38-40 66-40 42 0 76 34 76 78 0 85-120 158-120 158z" fill="#f0fdfa" opacity="0.95"/>
+  <circle cx="256" cy="256" r="34" fill="#0f766e"/>
+  <path d="M256 222v68M222 256h68" stroke="#f0fdfa" stroke-width="14" stroke-linecap="round"/>
+</svg>

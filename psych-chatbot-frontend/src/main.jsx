@@ -18,7 +18,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('Service Worker registered!'))
-      .catch(err => console.log('Service Worker failed:', err));
+      .then(() => console.log('Service Worker registered!'))
+      .catch((err) => console.log('Service Worker failed:', err));
   });
 }

@@ -1,18 +1,32 @@
+# syntax=docker/dockerfile:1
 
-# 1. Use an official Node.js "environment"
-FROM node:18-slim
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# 2. Install your React libraries
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
-# 3. Copy your React code
 COPY . .
 
-# 4. Open the port for Vite
-EXPOSE 5173
+# Vite reads VITE_* at build time, so these must be build args (not runtime env).
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ARG VITE_BACKEND_URL
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
+    VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
+    VITE_BACKEND_URL=$VITE_BACKEND_URL
 
-# 5. Start the React app
-CMD ["npm", "run", "dev", "--", "--host"]
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:1.27-alpine
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null http://localhost:8080/ || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]
