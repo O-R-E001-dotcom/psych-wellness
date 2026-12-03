@@ -1,9 +1,10 @@
-
-import { useDispatch, useSelector } from 'react-redux';
-import { clearEmergency } from '../features/chat/chatSlice';
+import { useDispatch, useSelector } from "react-redux";
+import { clearEmergency } from "../features/chat/chatSlice";
+import { useI18n } from "../i18n";
 
 const SafetyModal = () => {
   const dispatch = useDispatch();
+  const { t } = useI18n();
   const { isEmergency, emergencyResources } = useSelector((state) => state.chat);
 
   if (!isEmergency) return null;
@@ -15,34 +16,37 @@ const SafetyModal = () => {
           <div className="bg-red-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
             <span className="text-3xl">🆘</span>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900">We care about your safety</h2>
-          <p className="text-gray-600 mt-2">
-            I'm an AI, and I can't provide the help you need right now. Please reach out to one of these professional services immediately.
-          </p>
+          <h2 className="text-2xl font-bold text-gray-900">
+            {t("safety.title")}
+          </h2>
+          <p className="text-gray-600 mt-2">{t("safety.body")}</p>
         </div>
 
         <div className="space-y-3">
           {emergencyResources.map((resource, index) => (
-            <div key={index} className="flex items-center justify-between p-4 bg-red-50 rounded-2xl border border-red-100">
+            <div
+              key={index}
+              className="flex items-center justify-between p-4 bg-red-50 rounded-2xl border border-red-100"
+            >
               <div>
                 <p className="font-bold text-red-900">{resource.name}</p>
                 <p className="text-red-700 text-sm">{resource.number}</p>
               </div>
-              <a 
+              <a
                 href={`tel:${resource.number}`}
                 className="bg-red-600 text-white px-5 py-2 rounded-full font-bold hover:bg-red-700 transition shadow-sm"
               >
-                Call Now
+                {t("safety.callNow")}
               </a>
             </div>
           ))}
         </div>
 
-        <button 
+        <button
           onClick={() => dispatch(clearEmergency())}
           className="mt-8 w-full py-3 text-gray-400 hover:text-gray-600 transition text-sm font-medium underline"
         >
-          Close this window (I am safe now)
+          {t("safety.close")}
         </button>
       </div>
     </div>

@@ -72,6 +72,21 @@ remove it from clones, forks, caches, or the GitHub search index.
 - Enforce HTTPS, keep `CORS_ORIGINS` to an explicit allowlist, and tighten the
   `Content-Security-Policy` in `psych-chatbot-frontend/nginx.conf` before launch.
 
+## Access control and audit
+
+- Ordinary user reads/writes run through the user-scoped Supabase client so RLS
+  applies. The service role is limited to token validation, account deletion,
+  and the audited clinician/admin consoles.
+- Roles live on `profiles.role` (`user`, `clinician`, `admin`) with bootstrap
+  fallbacks in `ADMIN_EMAILS` / `CLINICIAN_EMAILS`.
+- Every sensitive access writes to `audit_logs`, which has no user-facing RLS
+  policy: account export/delete, clinician report reads, share create/revoke,
+  referral creation, admin reads/writes, and suspected prompt injection.
+- Clinician sharing is opt-in, scoped, expiring and revocable. Raw chat messages
+  cannot be shared — only a generated summary, screenings and mood trend.
+- See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) and
+  [`docs/INCIDENT_RESPONSE.md`](docs/INCIDENT_RESPONSE.md).
+
 ## Safety and data
 
 Crisis detection is a conservative keyword first line, not a clinical safety

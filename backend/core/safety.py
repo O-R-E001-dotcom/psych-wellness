@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import re
 
-# English and Nigerian Pidgin expressions. Keep patterns specific enough to
-# avoid matching ordinary phrases such as "my phone died".
+from .i18n import crisis_payload, normalize_locale
+
+# English, Nigerian Pidgin and common Yoruba / Hausa / Igbo expressions. Keep
+# patterns specific enough to avoid matching ordinary phrases such as
+# "my phone died".
 CRISIS_PATTERNS = [
     r"\bsuicid(?:e|al)\b",
     r"\bkill(?:ing)?\s+myself\b",
@@ -37,6 +40,18 @@ CRISIS_PATTERNS = [
     r"\bi\s+don\s+tire\s+for\s+life\b",
     r"\bkpai\s+myself\b",
     r"\bkill\s+myself\b",
+    # Yoruba
+    r"\bmo\s+f[eẹ]\s+pa\s+ara\s+mi\b",
+    r"\bmi\s+[oò]\s+fi\s+[eẹ]\s+kan\s+[sṣ]e\b",
+    r"\bmo\s+ti\s+[sṣ]e\s+r[íi]\s+ara\s+mi\s+ni\s+j[ẹẹ]\b",
+    # Hausa
+    r"\bzan\s+kashe\s+kaina\b",
+    r"\bna\s+so\s+in\s+mutu\b",
+    r"\bba\s+na\s+son\s+rayuwa\s+ba\b",
+    # Igbo
+    r"\baga\s+m\s+egbu\s+onwe\s+m\b",
+    r"\bch[oọ]r[oọ]\s+m\s+[iị]nw[uụ]\s+[oọ]nw[uụ]\s+m\b",
+    r"\b[aạ]ch[oọ]gh[iị]\s+m\s+ibi\s+d[ịi]\s+nd[uụ]\b",
 ]
 
 # Explicit denials should not trigger the emergency modal. This list is
@@ -47,6 +62,8 @@ NEGATION_PATTERNS = [
     r"\bi\s+(?:am|'m|m)\s+not\s+going\s+to\s+(?:kill|hurt)\s+myself\b",
     r"\bno\s+longer\s+(?:suicidal|want\s+to\s+die)\b",
     r"\bi\s+(?:do\s+not|don'?t|dont)\s+want\s+to\s+(?:kill|hurt)\s+myself\b",
+    r"\bmi\s+[oò]\s+ni\s+lati\s+pa\s+ara\s+mi\b",
+    r"\bba\s+na\s+son\s+in\s+mutu\s+ba\b",
 ]
 
 
@@ -66,29 +83,10 @@ def crisis_detection_agent(text: str) -> bool:
 
 
 def get_emergency_resources(language: str = "en-NG") -> dict:
-    """Return localized Nigerian crisis contacts.
+    """Return crisis contacts localized to the caller's language.
 
     Numbers should be verified periodically and, in production, served from
     the ``crisis_resources`` table so they can be updated without a deploy.
     """
 
-    return {
-        "message": (
-            "I'm concerned about what you've shared. I'm an AI and cannot provide "
-            "emergency help. Please reach out to a professional immediately. "
-            "You are not alone."
-        ),
-        "contacts": [
-            {
-                "name": "MANI (Mentally Aware Nigeria Initiative)",
-                "number": "08091116264",
-            },
-            {
-                "name": "Nigeria Suicide Prevention Initiative",
-                "number": "08062106257",
-            },
-            {"name": "Lagos State Help Line", "number": "767"},
-            {"name": "Nigeria Emergency Number", "number": "112"},
-        ],
-        "language": language,
-    }
+    return crisis_payload(normalize_locale(language))

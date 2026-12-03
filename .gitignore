@@ -62,3 +62,18 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 *.db
+
+# ---------------------------------------------------------------------------
+# Deployment secrets, TLS material, backups, Terraform state
+# ---------------------------------------------------------------------------
+deploy/env/*.env
+deploy/certs/
+backups/
+*.dump
+*.dump.gpg
+*.tfstate
+*.tfstate.*
+.terraform/
+terraform.tfvars
+*.tfvars
+!*.tfvars.example

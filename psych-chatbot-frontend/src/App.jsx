@@ -13,6 +13,11 @@ import { usePWAInstall } from "./features/auth/usePWAInstall";
 import LegalPage from "./legal/LegalPage";
 import { supabase } from "./services/supabaseClient";
 import { clearChat, fetchChatHistory } from "./features/chat/chatSlice";
+import ClinicalPanel from "./features/clinical/ClinicalPanel";
+import ClinicianDashboard from "./features/clinician/ClinicianDashboard";
+import AdminConsole from "./features/admin/AdminConsole";
+import { useI18n } from "./i18n";
+import { apiFetch } from "./services/api";
 
 const AuthScreen = () => {
   const [email, setEmail] = useState("");
@@ -276,13 +281,15 @@ const UpdatePasswordScreen = () => {
 };
 
 const App = () => {
-  const [view, setView] = useState("chat"); // 'chat' or 'progress'
+  const [view, setView] = useState("chat");
   const { entries } = useSelector((state) => state.journal);
   const { isInstallable, handleInstallClick } = usePWAInstall();
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [roleState, setRoleState] = useState({ userId: null, role: "user" });
   const userIdRef = useRef(null);
   const dispatch = useDispatch();
+  const { t, locale, setLocale, locales } = useI18n();
 
   useEffect(() => {
     let mounted = true;
@@ -331,6 +338,23 @@ const App = () => {
   const userId = session?.user?.id;
   const path = window.location.pathname;
 
+  const role = roleState.userId === userId ? roleState.role : "user";
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let active = true;
+    apiFetch("/api/v1/me")
+      .then((data) => {
+        if (active) setRoleState({ userId, role: data.role || "user" });
+      })
+      .catch(() => {
+        if (active) setRoleState({ userId, role: "user" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-teal-700 font-semibold">
@@ -371,30 +395,50 @@ const App = () => {
               SoulSync AI
             </h1>
             <p className="text-gray-500">
-              Your gentle space for reflection and wellness.
+              {t("app.tagline")}
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <nav className="flex bg-white p-1 rounded-2xl shadow-sm border border-gray-100">
-              <button
-                onClick={() => setView("chat")}
-                className={`px-6 py-2 rounded-xl font-bold transition-all ${view === "chat" ? "bg-teal-600 text-white shadow-md" : "text-slate-400 hover:text-teal-600"}`}
-              >
-                Chat
-              </button>
-              <button
-                onClick={() => setView("progress")}
-                className={`px-6 py-2 rounded-xl font-bold transition-all ${view === "progress" ? "bg-teal-600 text-white shadow-md" : "text-slate-400 hover:text-teal-600"}`}
-              >
-                Progress
-              </button>
+              {[
+                ["chat", t("nav.chat")],
+                ["progress", t("nav.progress")],
+                ["clinical", t("nav.clinical")],
+                ...(role === "clinician" || role === "admin"
+                  ? [["clinician", t("nav.clinician")]]
+                  : []),
+                ...(role === "admin" ? [["admin", t("nav.admin")]] : []),
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setView(key)}
+                  className={`px-4 py-2 rounded-xl font-bold transition-all ${view === key ? "bg-teal-600 text-white shadow-md" : "text-slate-400 hover:text-teal-600"}`}
+                >
+                  {label}
+                </button>
+              ))}
             </nav>
+            <label className="flex items-center gap-2 text-xs text-slate-500">
+              <span className="sr-only">{t("lang.label")}</span>
+              <select
+                value={locale}
+                onChange={(event) => setLocale(event.target.value)}
+                aria-label={t("lang.label")}
+                className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold"
+              >
+                {locales.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.native}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               onClick={() => supabase.auth.signOut()}
               className="px-4 py-2 rounded-xl border border-teal-200 text-teal-700 font-semibold hover:bg-teal-50 transition"
             >
-              Sign Out
+              {t("nav.signOut")}
             </button>
           </div>
         </header>
@@ -408,6 +452,9 @@ const App = () => {
                 <MoodDashboard userId={userId} />
               </div>
             )}
+            {view === "clinical" && <ClinicalPanel />}
+            {view === "clinician" && <ClinicianDashboard />}
+            {view === "admin" && <AdminConsole />}
             {/* Add this for the Legal view */}
             {view === "terms" && <LegalPage type="terms" onBack={() => setView('chat')}/>}
             {view === "privacy" && <LegalPage type="privacy" onBack={() => setView('chat')}/>}

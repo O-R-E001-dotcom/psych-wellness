@@ -39,8 +39,18 @@ def authenticated_client(client, monkeypatch):
     async def override_user() -> AuthUser:
         return TEST_USER
 
+    async def noop_memory(_user, _message):
+        return "", []
+
+    async def noop_roll(_user):
+        return None
+
     app.dependency_overrides[get_current_user] = override_user
     monkeypatch.setattr("main.rate_limiter", InMemoryRateLimiter(1000))
+    # Memory and analytics side channels hit Supabase; stub them for unit tests.
+    monkeypatch.setattr("main._load_memory", noop_memory)
+    monkeypatch.setattr("main._maybe_roll_summary", noop_roll)
+    monkeypatch.setattr("main.save_analytics_event", lambda *a, **k: True)
     yield client
     app.dependency_overrides.pop(get_current_user, None)
 

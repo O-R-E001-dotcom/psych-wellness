@@ -15,7 +15,7 @@ def _fake_ai_result():
 
 
 def test_chat_happy_path(authenticated_client: TestClient, monkeypatch):
-    async def fake_process(user_text, history=None):
+    async def fake_process(user_text, history=None, **_kwargs):
         return _fake_ai_result()
 
     monkeypatch.setattr(main, "crisis_detection_agent", lambda _text: False)
@@ -68,7 +68,7 @@ def test_chat_rejects_oversized_message(authenticated_client: TestClient):
 def test_rate_limit(authenticated_client: TestClient, monkeypatch):
     from core.rate_limit import InMemoryRateLimiter
 
-    async def fake_process(user_text, history=None):
+    async def fake_process(user_text, history=None, **_kwargs):
         return _fake_ai_result()
 
     monkeypatch.setattr(main, "crisis_detection_agent", lambda _text: False)
@@ -84,3 +84,42 @@ def test_rate_limit(authenticated_client: TestClient, monkeypatch):
     second = authenticated_client.post("/chat", json={"message": "hello again"})
     assert second.status_code == 429
     assert second.headers.get("retry-after")
+
+
+def test_stream_emits_meta_delta_and_done(authenticated_client: TestClient, monkeypatch):
+    async def fake_classify(_text, _locale=None):
+        return "sadness", 0.88
+
+    async def fake_stream(_text, **_kwargs):
+        yield {"type": "delta", "text": "I hear "}
+        yield {"type": "delta", "text": "you."}
+        yield {"type": "done", "provider": "gemini", "model": "gemini-2.5-flash"}
+
+    monkeypatch.setattr(main, "crisis_detection_agent", lambda _text: False)
+    monkeypatch.setattr(main, "classify_emotion", fake_classify)
+    monkeypatch.setattr(main, "stream_hybrid_ai", fake_stream)
+    monkeypatch.setattr(main, "save_chat_to_db", lambda *args, **kwargs: True)
+
+    response = authenticated_client.post(
+        "/api/v1/chat/stream", json={"message": "hello", "locale": "pcm"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    body = response.text
+    assert "event: meta" in body
+    assert "event: delta" in body
+    assert "I hear " in body
+    assert "you." in body
+    assert "event: done" in body
+
+
+def test_stream_crisis_path_returns_resources(authenticated_client: TestClient, monkeypatch):
+    monkeypatch.setattr(main, "crisis_detection_agent", lambda _text: True)
+    monkeypatch.setattr(main, "record_safety_event", lambda *args, **kwargs: True)
+
+    response = authenticated_client.post(
+        "/api/v1/chat/stream", json={"message": "I want to die", "locale": "ig"}
+    )
+    assert response.status_code == 200
+    assert "event: resources" in response.text
+    assert "is_emergency" in response.text
