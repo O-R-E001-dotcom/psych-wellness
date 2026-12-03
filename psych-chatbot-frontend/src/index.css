@@ -1,0 +1,44 @@
+
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+body {
+  @apply bg-slate-50 text-slate-900;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Emotion Background Transitions */
+.emotion-bg {
+  transition: background 1.5s ease-in-out;
+}
+
+.bg-joy {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); /* Soft Yellow/Gold */
+}
+
+.bg-sadness {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); /* Soft Blue */
+}
+
+.bg-fear {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); /* Soft Purple */
+}
+
+.bg-anger {
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); /* Soft Red/Pink */
+}
+
+.bg-neutral {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); /* Soft Gray/Slate */
+}

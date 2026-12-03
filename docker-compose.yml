@@ -1,28 +1,42 @@
-
-version: '3.8'
-
 services:
   backend:
-    build: ./backend
-    ports:
-      - "8000:8000"
+    build:
+      context: ./backend
+      args:
+        EMOTION_MODEL_ID: ${EMOTION_MODEL_ID:-j-hartmann/emotion-english-distilroberta-base}
+        EMOTION_MODEL_REVISION: ${EMOTION_MODEL_REVISION:-main}
     env_file:
       - ./backend/.env
-    volumes:
-      - ./backend:/app
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     networks:
       - wellness-net
 
   frontend:
-    build: ./psych-chatbot-frontend
+    build:
+      context: ./psych-chatbot-frontend
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL:-http://localhost:8000}
     ports:
-      - "5173:5173"
-    env_file:
-      - ./psych-chatbot-frontend/.env
-    stdin_open: true # For Vite HMR
-    tty: true
+      - "8080:8080"
+    restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - wellness-net
 

@@ -1,0 +1,26 @@
+title = "SoulSync secret scanning"
+
+[extend]
+useDefault = true
+
+# Placeholder/example values are not secrets.
+[allowlist]
+description = "Files that contain documentation placeholders only"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)README\.md$''',
+  '''(^|/)SECURITY\.md$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)supabase/migrations/.*\.sql$''',
+]
+
+# Supabase anon keys are public by design (the browser needs them). Only flag
+# long, high-entropy service-role/JWT-like values.
+[[rules]]
+id = "supabase-service-role-key"
+description = "Supabase service-role key"
+regex = '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'''
+tags = ["key", "supabase"]
+
+[rules.allowlist]
+regexes = ['''SUPABASE_ANON_KEY''']

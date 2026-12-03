@@ -1,0 +1,92 @@
+-- ---------------------------------------------------------------------------
+-- SoulSync RLS verification
+--
+-- Run in the Supabase SQL editor after applying supabase/migrations/0001_init.sql.
+-- Create two test users first (Authentication -> Users -> Add user) and paste
+-- their UUIDs into USER_A / USER_B below.
+--
+-- Expected results are inline. The script never deletes real user data.
+-- ---------------------------------------------------------------------------
+
+-- Replace these two literals with your test user UUIDs.
+-- USER_A = '00000000-0000-0000-0000-000000000001'
+-- USER_B = '00000000-0000-0000-0000-000000000002'
+
+-- 1. Seed one chat row for each test user (runs as the SQL editor's privileged
+--    role, which bypasses RLS).
+insert into public.chat_history (user_id, user_message, ai_response, emotion)
+values
+    ('00000000-0000-0000-0000-000000000001', 'rls probe A', 'ok', 'neutral'),
+    ('00000000-0000-0000-0000-000000000002', 'rls probe B', 'ok', 'neutral');
+
+-- 2. Act as USER_A. auth.uid() now resolves to USER_A.
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: 2 = number of rows owned by A (including the probe).
+select 'A sees own rows' as check_name,
+       count(*) > 0 as passed,
+       count(*) as rows
+from public.chat_history
+where user_id = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: passed = true (zero rows returned).
+select 'A cannot read B rows' as check_name,
+       count(*) = 0 as passed,
+       count(*) as leaked_rows
+from public.chat_history
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- EXPECTED fails with: new row violates row-level security policy.
+-- Uncomment to verify manually, then comment it again before continuing.
+-- insert into public.chat_history (user_id, user_message, ai_response)
+-- values ('00000000-0000-0000-0000-000000000002', 'must fail', 'must fail');
+
+-- EXPECTED fails with: new row violates row-level security policy.
+-- update public.chat_history set ai_response = 'tampered'
+-- where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- EXPECTED fails with: new row violates row-level security policy.
+-- delete from public.chat_history
+-- where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- 3. Journal isolation.
+-- EXPECTED: passed = true (zero rows).
+select 'A cannot read B journal' as check_name,
+       count(*) = 0 as passed
+from public.gratitude_journal
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- 4. Safety events follow the same rule (reviewers use the service role).
+-- EXPECTED: passed = true (zero rows).
+select 'A cannot read B safety events' as check_name,
+       count(*) = 0 as passed
+from public.safety_events
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- 5. Audit logs are completely inaccessible to authenticated users.
+-- EXPECTED: fails with permission denied for table audit_logs.
+-- select * from public.audit_logs;
+
+-- 6. Crisis resources are public content.
+-- EXPECTED: passed = true.
+select 'anon can read crisis resources' as check_name,
+       count(*) > 0 as passed
+from public.crisis_resources;
+
+-- 7. Restore elevated role and clean up only the probe rows.
+reset role;
+delete from public.chat_history
+where user_message in ('rls probe A', 'rls probe B');
+
+-- 8. Confirm RLS is enabled on every user table.
+-- EXPECTED: 8 rows, all relrowsecurity = true.
+select relname as table_name, relrowsecurity as rls_enabled
+from pg_class
+where relnamespace = 'public'::regnamespace
+  and relname in (
+      'profiles', 'chat_history', 'gratitude_journal', 'consents',
+      'safety_events', 'feedback', 'audit_logs', 'crisis_resources'
+  )
+order by relname;
