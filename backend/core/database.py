@@ -13,6 +13,7 @@ Never use the admin client for ordinary user reads/writes.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -406,6 +407,16 @@ def load_module_progress(
 # ---------------------------------------------------------------------------
 # Clinician workflow: consent-based sharing, referrals, reports
 # ---------------------------------------------------------------------------
+def _share_code_hash(code: str) -> str:
+    """Digest used for share-code lookups.
+
+    Only this digest is stored; the raw code is shown to the user once. A
+    database leak therefore cannot be used to open someone else's report.
+    """
+
+    return hashlib.sha256(code.strip().encode("utf-8")).hexdigest()
+
+
 def create_clinician_share(
     user_id: str,
     clinician_email: str,
@@ -422,7 +433,7 @@ def create_clinician_share(
             .insert(
                 {
                     "user_id": user_id,
-                    "code": code,
+                    "code_hash": _share_code_hash(code),
                     "clinician_email": clinician_email.lower(),
                     "scopes": scopes,
                     "status": "active",
@@ -431,7 +442,11 @@ def create_clinician_share(
             )
             .execute()
         )
-        return (response.data or [None])[0]
+        created = (response.data or [None])[0]
+        if created is not None:
+            # Return the raw code once for display; it is never persisted.
+            created["code"] = code
+        return created
     except Exception:
         logger.exception("Failed to create clinician share for user_id=%s", user_id)
         return None
@@ -476,6 +491,8 @@ def revoke_clinician_share(
 def get_clinician_share(code: str) -> dict[str, Any] | None:
     """Service-role lookup used by the clinician report endpoint."""
 
+    if not code:
+        return None
     try:
         response = (
             get_admin_client()
@@ -483,7 +500,7 @@ def get_clinician_share(code: str) -> dict[str, Any] | None:
             .select(
                 "id, user_id, clinician_email, scopes, status, expires_at, created_at"
             )
-            .eq("code", code)
+            .eq("code_hash", _share_code_hash(code))
             .limit(1)
             .execute()
         )
@@ -566,6 +583,38 @@ def admin_rows(table: str, limit: int = 200, order_by: str = "created_at") -> li
         return list(response.data or [])
     except Exception:
         logger.exception("Admin read failed for table=%s", table)
+        return []
+
+
+def admin_safety_events_rows(
+    status: str = "open", limit: int = 100
+) -> list[dict[str, Any]]:
+    """Review queue read: projection, ordering, filtering and limit in SQL.
+
+    Filtering before the limit means an ``open`` queue of 25 always returns up
+    to 25 *open* events, rather than 25 rows of which some were reviewed.
+    """
+
+    columns = (
+        "id, user_id, severity, detected_by, action_taken, "
+        "message_excerpt, reviewed_at, reviewer_id, created_at"
+    )
+    try:
+        query = (
+            get_admin_client()
+            .table("safety_events")
+            .select(columns)
+            .order("created_at", desc=True)
+            .limit(limit)
+        )
+        if status == "open":
+            query = query.is_("reviewed_at", None)
+        elif status == "reviewed":
+            query = query.not_.is_("reviewed_at", None)
+        response = query.execute()
+        return list(response.data or [])
+    except Exception:
+        logger.exception("Safety-event queue read failed for status=%s", status)
         return []
 
 

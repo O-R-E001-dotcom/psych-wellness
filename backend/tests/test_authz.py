@@ -58,6 +58,7 @@ def _forbid_db(monkeypatch):
         raise AssertionError("database access happened before the role check")
 
     monkeypatch.setattr("main.admin_rows", _boom)
+    monkeypatch.setattr("main.admin_safety_events_rows", _boom)
     monkeypatch.setattr("main.admin_scoped_rows", _boom)
     monkeypatch.setattr("main.admin_update", _boom)
     monkeypatch.setattr("main.admin_insert", _boom)
@@ -117,7 +118,9 @@ def test_admin_email_bootstrap_grants_admin(login, monkeypatch):
 
 
 def test_admin_can_list_safety_events(login, monkeypatch):
-    monkeypatch.setattr("main.admin_rows", lambda *a, **k: [{"id": "evt-1"}])
+    monkeypatch.setattr(
+        "main.admin_safety_events_rows", lambda *a, **k: [{"id": "evt-1"}]
+    )
     response = login("admin").get("/api/v1/admin/safety-events")
     assert response.status_code == 200
     assert response.json()["events"] == [{"id": "evt-1"}]
@@ -318,11 +321,25 @@ def test_admin_can_open_a_share_addressed_to_another_clinician(login, monkeypatc
     assert response.status_code == 200
 
 
-def test_share_without_expiry_is_not_expired():
-    assert _share_expired(None) is False
-    assert _share_expired("") is False
-    assert _share_expired("not-a-date") is False
+def test_share_without_trustworthy_expiry_is_expired():
+    # Malformed or missing expiries must fail closed, never grant access.
+    assert _share_expired(None) is True
+    assert _share_expired("") is True
+    assert _share_expired("not-a-date") is True
+    assert _share_expired("2026-02-30T00:00:00+00:00") is True
     assert _share_expired((datetime.now(UTC) + timedelta(days=1)).isoformat()) is False
+
+
+def test_malformed_expiry_is_rejected_by_the_endpoint(login, monkeypatch):
+    monkeypatch.setattr(
+        "main.get_clinician_share", lambda _code: _share(expires_at="not-a-date")
+    )
+    monkeypatch.setattr(
+        "main.subject_rows",
+        lambda *_a, **_k: pytest.fail("report rows must not be read with a bad expiry"),
+    )
+    response = login("clinician").get("/api/v1/clinician/report/code-abc")
+    assert response.status_code == 410
 
 
 # ---------------------------------------------------------------------------
@@ -335,6 +352,8 @@ class _FakeQuery:
         self.columns = "*"
         self.filters: list[tuple[str, str]] = []
         self.lower_bounds: list[tuple[str, str]] = []
+        self.is_filters: list[tuple[str, object, bool]] = []
+        self.negate_next = False
         self.order_by: tuple[str, bool] | None = None
         self.limit_value: int | None = None
 
@@ -348,6 +367,16 @@ class _FakeQuery:
 
     def gte(self, column, value):
         self.lower_bounds.append((column, value))
+        return self
+
+    def is_(self, column, value):
+        self.is_filters.append((column, value, self.negate_next))
+        self.negate_next = False
+        return self
+
+    @property
+    def not_(self):
+        self.negate_next = True
         return self
 
     def order(self, column, desc=False):
@@ -452,3 +481,93 @@ def test_admin_scoped_rows_survives_backend_failure(monkeypatch):
 
     monkeypatch.setattr("core.database.get_admin_client", boom)
     assert database.admin_scoped_rows("profiles", columns="id", limit=1) == []
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_filter"),
+    [
+        ("open", ("reviewed_at", None, False)),
+        ("reviewed", ("reviewed_at", None, True)),
+        ("all", None),
+    ],
+)
+def test_safety_event_queue_filters_in_the_query(
+    monkeypatch, status, expected_filter
+):
+    queries: list[_FakeQuery] = []
+
+    def table(name):
+        query = _FakeQuery(name, [{"id": "evt-1"}])
+        queries.append(query)
+        return query
+
+    monkeypatch.setattr(
+        "core.database.get_admin_client", lambda: SimpleNamespace(table=table)
+    )
+
+    rows = database.admin_safety_events_rows(status, limit=25)
+
+    assert rows == [{"id": "evt-1"}]
+    query = queries[0]
+    assert query.order_by == ("created_at", True)
+    assert query.limit_value == 25
+    assert "*" not in query.columns
+    assert "message_excerpt" in query.columns
+    if expected_filter is None:
+        assert query.is_filters == []
+    else:
+        assert query.is_filters == [expected_filter]
+
+
+# ---------------------------------------------------------------------------
+# Share-code hashing: only a digest is persisted
+# ---------------------------------------------------------------------------
+def test_share_codes_are_hashed_at_rest_and_returned_once(monkeypatch):
+    inserted: list[dict] = []
+
+    class _Insert:
+        def insert(self, values):
+            inserted.append(values)
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[{**inserted[-1], "id": "share-1"}])
+
+    monkeypatch.setattr(
+        "core.database._client_for",
+        lambda _token: SimpleNamespace(table=lambda _n: _Insert()),
+    )
+
+    created = database.create_clinician_share(
+        SUBJECT_ID, "clinician@example.com", ["summary"], access_token="token"
+    )
+
+    assert created and created["code"]
+    assert "code_hash" in inserted[0]
+    assert "code" not in inserted[0]
+    assert inserted[0]["code_hash"] == database._share_code_hash(created["code"])
+
+
+def test_share_lookup_uses_the_digest_not_the_raw_code(monkeypatch):
+    looked_up: list[tuple[str, object]] = []
+
+    class _Lookup:
+        def select(self, _columns):
+            return self
+
+        def eq(self, column, value):
+            looked_up.append((column, value))
+            return self
+
+        def limit(self, _value):
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=[])
+
+    monkeypatch.setattr(
+        "core.database.get_admin_client", lambda: SimpleNamespace(table=lambda _n: _Lookup())
+    )
+
+    assert database.get_clinician_share("  raw-code  ") is None
+    assert looked_up == [("code_hash", database._share_code_hash("raw-code"))]

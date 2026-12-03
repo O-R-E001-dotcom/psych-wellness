@@ -3,16 +3,44 @@ from __future__ import annotations
 import pytest
 
 from core.clinical import (
-    GAD7_ITEMS,
     INSTRUMENTS,
-    PHQ9_ITEMS,
-    RESPONSE_OPTIONS,
     instrument_catalog,
     module_catalog,
     plan_from_scores,
     progress_summary,
     score_instrument,
 )
+
+# Published wording, transcribed independently of core.clinical. These literals
+# are the reference: a paraphrase in the backend must fail this test.
+CANONICAL_PHQ9 = [
+    "Little interest or pleasure in doing things",
+    "Feeling down, depressed, or hopeless",
+    "Trouble falling or staying asleep, or sleeping too much",
+    "Feeling tired or having little energy",
+    "Poor appetite or overeating",
+    "Feeling bad about yourself - or that you are a failure or have let yourself or your family down",
+    "Trouble concentrating on things, such as reading the newspaper or watching television",
+    "Moving or speaking so slowly that other people could have noticed. Or the opposite - being so fidgety or restless that you have been moving around a lot more than usual",
+    "Thoughts that you would be better off dead, or of hurting yourself in some way",
+]
+
+CANONICAL_GAD7 = [
+    "Feeling nervous, anxious, or on edge",
+    "Not being able to stop or control worrying",
+    "Worrying too much about different things",
+    "Trouble relaxing",
+    "Being so restless that it is hard to sit still",
+    "Becoming easily annoyed or irritable",
+    "Feeling afraid, as if something awful might happen",
+]
+
+CANONICAL_OPTIONS = [
+    {"value": 0, "label": "Not at all"},
+    {"value": 1, "label": "Several days"},
+    {"value": 2, "label": "More than half the days"},
+    {"value": 3, "label": "Nearly every day"},
+]
 
 
 def test_phq9_mild_band():
@@ -69,15 +97,15 @@ def test_instrument_catalogue_lists_licensing():
 
 def test_instrument_catalogue_serves_verbatim_items_and_options():
     """Clients render the questionnaire from the API, so wording must match
-    the licensed instrument exactly and never be paraphrased in the UI."""
+    the published instrument exactly and never be paraphrased."""
 
     catalogue = {entry["id"]: entry for entry in instrument_catalog()}
-    assert catalogue["phq-9"]["items"] == PHQ9_ITEMS
-    assert catalogue["gad-7"]["items"] == GAD7_ITEMS
-    assert catalogue["phq-9"]["options"] == RESPONSE_OPTIONS
-    assert catalogue["gad-7"]["options"] == RESPONSE_OPTIONS
-    for instrument_id, entry in catalogue.items():
-        assert entry["items"] == INSTRUMENTS[instrument_id]["items"]
+    assert catalogue["phq-9"]["items"] == CANONICAL_PHQ9
+    assert catalogue["gad-7"]["items"] == CANONICAL_GAD7
+    assert catalogue["phq-9"]["options"] == CANONICAL_OPTIONS
+    assert catalogue["gad-7"]["options"] == CANONICAL_OPTIONS
+    assert INSTRUMENTS["phq-9"]["safety_item_index"] == 8
+    assert INSTRUMENTS["gad-7"]["safety_item_index"] is None
 
 
 def test_module_catalogue_covers_required_cbt_skills():

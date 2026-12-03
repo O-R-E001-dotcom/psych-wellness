@@ -67,6 +67,7 @@ from core.config import (
 from core.database import (
     admin_insert,
     admin_rows,
+    admin_safety_events_rows,
     admin_scoped_rows,
     admin_update,
     create_clinician_share,
@@ -293,21 +294,21 @@ def require_role(user: AuthUser, allowed: set[str]) -> str:
 
 
 def _share_expired(expires: str | None) -> bool:
-    """True when a share's expiry timestamp is in the past.
+    """True unless a valid expiry timestamp is in the future.
 
-    Naive timestamps are read as UTC so a malformed Supabase value can never
-    turn a 410 into a 500.
+    Missing or unparseable values fail closed: a share without a trustworthy
+    expiry must never grant access to another person's data.
     """
 
     if not expires:
-        return False
+        return True
     try:
-        parsed = datetime.fromisoformat(expires)
-    except (TypeError, ValueError):
-        return False
+        parsed = datetime.fromisoformat(str(expires))
+    except (TypeError, ValueError, AttributeError):
+        return True
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
-    return parsed < datetime.now(UTC)
+    return parsed <= datetime.now(UTC)
 
 
 # ---------------------------------------------------------------------------
@@ -1000,11 +1001,7 @@ async def admin_safety_events(
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
     require_role(user, {"admin"})
-    rows = admin_rows("safety_events", limit=limit)
-    if status == "open":
-        rows = [r for r in rows if not r.get("reviewed_at")]
-    elif status == "reviewed":
-        rows = [r for r in rows if r.get("reviewed_at")]
+    rows = admin_safety_events_rows(status, limit)
     _audit(user.id, "admin.safety_events.list", status=status, count=len(rows))
     return {"events": rows}
 

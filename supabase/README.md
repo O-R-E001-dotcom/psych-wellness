@@ -10,8 +10,8 @@ supabase db seed
 ```
 
 Or paste `migrations/0001_init.sql`, `migrations/0002_credibility.sql`,
-`migrations/0003_role_guard.sql` and `seed.sql` into the Supabase SQL editor, in
-that order.
+`migrations/0003_role_guard.sql`, `migrations/0004_share_code_hash.sql` and
+`seed.sql` into the Supabase SQL editor, in that order.
 
 `0002_credibility.sql` adds conversation memory (`user_preferences`,
 `memory_summaries`), clinical data (`assessments`, `care_plans`,
@@ -24,6 +24,10 @@ user from assigning themselves `admin` or `clinician` by writing `profiles.role`
 through the browser's Supabase client. Do not deploy without it. The backend
 also binds clinician reports to the email on the share, so a stolen code alone
 is not enough for a clinician to open it.
+
+`0004_share_code_hash.sql` stores only a SHA-256 digest of each share code. It
+revokes all pre-existing shares on apply because their plaintext codes cannot
+be converted — affected users must create new share codes.
 
 ## Verify RLS
 

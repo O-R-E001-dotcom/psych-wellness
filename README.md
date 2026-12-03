@@ -102,6 +102,8 @@ account deletion, and the audited clinician/admin consoles only.
 ├── supabase/
 │   ├── migrations/0001_init.sql      # Schema, indexes, RLS policies, grants
 │   ├── migrations/0002_credibility.sql # Memory, clinical, clinician, analytics
+│   ├── migrations/0003_role_guard.sql  # Blocks self-assigned admin/clinician roles
+│   ├── migrations/0004_share_code_hash.sql # Hashes clinician share codes
 │   ├── seed.sql                      # Crisis resources
 │   └── README.md
 ├── deploy/
@@ -148,9 +150,10 @@ supabase db push
 supabase db seed
 ```
 
-Or paste `supabase/migrations/0001_init.sql`, then
-`supabase/migrations/0002_credibility.sql`, then `supabase/seed.sql` into the
-Supabase SQL editor.
+Or paste `supabase/migrations/0001_init.sql`, `0002_credibility.sql`,
+`0003_role_guard.sql`, `0004_share_code_hash.sql` and `seed.sql` into the
+Supabase SQL editor, in that order. `0003` and `0004` are security-critical;
+`0004` revokes any pre-existing share codes.
 
 ### 2. Download the emotion model
 
@@ -246,6 +249,10 @@ build args in `docker-compose.yml` / `docker-compose.prod.yml`.
 `care_plans`, `module_progress`, `clinician_links`, `referrals`, `reports`,
 `analytics_events`, `nps_responses`, plus `profiles.role` and chat metadata
 (`locale`, `latency_ms`, `tokens_in`, `tokens_out`).
+
+`0003_role_guard.sql` prevents users from writing their own `profiles.role`.
+`0004_share_code_hash.sql` replaces `clinician_links.code` with `code_hash`
+(SHA-256) and revokes existing shares on apply.
 
 - All user tables have RLS enabled with `user_id = auth.uid()` policies.
 - `audit_logs`, `reports` and analytics reads have **no** user policy — only the

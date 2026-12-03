@@ -34,7 +34,7 @@ providers. Reviewed at each release; owners are named in `SECURITY.md`.
 | T3 | Prompt injection ("ignore previous instructions") | High | Delimited, XML-escaped user turns; injection heuristics; audit event `chat.injection_suspected`; model told content is data |
 | T4 | Crisis message missed | Critical | Conservative keyword set in 5 languages + emotion model + PHQ-9 item 9 + human review queue; every flag audited |
 | T5 | Model hallucinates diagnosis/treatment | High | System prompt forbids diagnosis/prescribing; UI disclaimer on every clinical surface; screening answers validated server-side |
-| T6 | Clinician share code guessed or leaked | High | 96-bit `token_urlsafe` code, expiry, revocation, role check, audit on every report read, raw messages cannot be shared |
+| T6 | Clinician share code guessed or leaked | High | 96-bit `token_urlsafe` code stored only as SHA-256, expiry (fail-closed on malformed values), revocation, role check, clinician-to-share email binding, audit on every report read, raw messages cannot be shared |
 | T7 | Insider over-reach | High | Every admin/clinician read writes `audit_logs`; least-privilege role column; production admin access limited to on-call |
 | T8 | Stolen user JWT | High | Short-lived Supabase JWTs, HTTPS only, no token in URLs; CSP blocks script injection |
 | T9 | XSS in rendered model output | High | `react-markdown` without raw HTML; strict CSP without `unsafe-eval`; user text escaped before prompting |
