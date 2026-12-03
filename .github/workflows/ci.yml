@@ -83,6 +83,35 @@ jobs:
           VITE_SUPABASE_ANON_KEY: test-anon-key
           VITE_BACKEND_URL: https://api.example.test
 
+  dependencies:
+    name: Dependency scan (report)
+    runs-on: ubuntu-latest
+    # Reporting only for now: the current lockfile has open advisories that
+    # require a coordinated upgrade (tracked by Dependabot PRs). Flip
+    # continue-on-error to false once docs/SECURITY-DEBT.md is cleared.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: pip-audit (backend)
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip-audit -r backend/requirements.txt --strict --desc || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: npm audit (frontend)
+        working-directory: psych-chatbot-frontend
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=moderate || true
+
   secrets:
     name: Secret scanning
     runs-on: ubuntu-latest

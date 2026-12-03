@@ -80,13 +80,70 @@ reset role;
 delete from public.chat_history
 where user_message in ('rls probe A', 'rls probe B');
 
--- 8. Confirm RLS is enabled on every user table.
--- EXPECTED: 8 rows, all relrowsecurity = true.
+-- 8. Confirm RLS is enabled on every user table (0001 + 0002).
+-- EXPECTED: 18 rows, all relrowsecurity = true.
 select relname as table_name, relrowsecurity as rls_enabled
 from pg_class
 where relnamespace = 'public'::regnamespace
   and relname in (
       'profiles', 'chat_history', 'gratitude_journal', 'consents',
-      'safety_events', 'feedback', 'audit_logs', 'crisis_resources'
+      'safety_events', 'feedback', 'audit_logs', 'crisis_resources',
+      'user_preferences', 'memory_summaries', 'assessments', 'care_plans',
+      'module_progress', 'clinician_links', 'referrals', 'reports',
+      'analytics_events', 'nps_responses'
   )
 order by relname;
+
+-- 9. Memory and clinical tables isolate users (run while acting as USER_A).
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: passed = true (zero rows) for each of these.
+select 'A cannot read B preferences' as check_name, count(*) = 0 as passed
+from public.user_preferences
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+select 'A cannot read B assessments' as check_name, count(*) = 0 as passed
+from public.assessments
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+select 'A cannot read B care plans' as check_name, count(*) = 0 as passed
+from public.care_plans
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+select 'A cannot read B clinician links' as check_name, count(*) = 0 as passed
+from public.clinician_links
+where user_id = '00000000-0000-0000-0000-000000000002';
+
+-- 10. Generated reports are service-role only.
+-- EXPECTED: fails with permission denied for table reports.
+-- select * from public.reports;
+
+reset role;
+
+-- 11. Role escalation must be impossible from a caller-controlled session.
+-- Run these as USER_A. Each commented statement is EXPECTED to be rejected by
+-- the profiles_role_guard trigger from 0003_role_guard.sql.
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: fails with "role cannot be self-assigned on profile creation".
+-- insert into public.profiles (id, role) values (
+--     '00000000-0000-0000-0000-000000000001', 'admin'
+-- );
+
+-- EXPECTED: fails with "role cannot be changed by the caller".
+-- update public.profiles set role = 'admin'
+-- where id = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: succeeds - ordinary profile fields remain owner-editable.
+update public.profiles set display_name = 'RLS probe'
+where id = '00000000-0000-0000-0000-000000000001';
+
+reset role;
+update public.profiles set display_name = null
+where id = '00000000-0000-0000-0000-000000000001';
+
+-- EXPECTED: succeeds - the service role can still assign roles.
+-- update public.profiles set role = 'clinician'
+-- where id = '00000000-0000-0000-0000-000000000001';

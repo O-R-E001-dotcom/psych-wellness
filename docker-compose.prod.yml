@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# Production / staging stack.
+#
+#   docker compose --env-file deploy/env/production.env \
+#     -f docker-compose.prod.yml up -d --build
+#
+# Only the edge proxy publishes host ports. Backend and frontend are reachable
+# solely on the internal network. Use a separate .env file per environment
+# (staging and production) -- never share secrets between them.
+# ---------------------------------------------------------------------------
+services:
+  edge:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${TLS_CERT_DIR:-./deploy/certs}:/etc/nginx/certs:ro
+      - certbot-webroot:/var/www/certbot
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: always
+    networks:
+      - edge
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        EMOTION_MODEL_ID: ${EMOTION_MODEL_ID:-j-hartmann/emotion-english-distilroberta-base}
+        EMOTION_MODEL_REVISION: ${EMOTION_MODEL_REVISION:-main}
+    env_file:
+      - ${BACKEND_ENV_FILE:-./backend/.env}
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      APP_ORIGIN: ${APP_ORIGIN}
+    expose:
+      - "8000"
+    restart: always
+    read_only: false
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    networks:
+      - edge
+
+  frontend:
+    build:
+      context: ./psych-chatbot-frontend
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_BACKEND_URL: ${VITE_BACKEND_URL}
+    expose:
+      - "8080"
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - edge
+
+volumes:
+  certbot-webroot:
+
+networks:
+  edge:
+    driver: bridge
