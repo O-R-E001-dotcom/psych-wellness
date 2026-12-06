@@ -122,28 +122,39 @@ where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 reset role;
 
 -- 11. Role escalation must be impossible from a caller-controlled session.
--- Run these as USER_A. Each commented statement is EXPECTED to be rejected by
--- the profiles_role_guard trigger from 0003_role_guard.sql.
+-- 11a. Seed a profile for USER_A as a privileged role. Auth users created in
+-- the dashboard have no profile row by default; without one, an UPDATE
+-- matches zero rows and the trigger is never evaluated (a useless test).
+insert into public.profiles (id, role, display_name)
+values ('5afc8880-f7c4-43de-9964-f020c5026c40', 'user', 'RLS probe')
+on conflict (id) do update set role = 'user', display_name = 'RLS probe';
+
+-- USER_B deliberately has no profile row; used for the INSERT test below.
+delete from public.profiles where id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
+
 set role authenticated;
 set request.jwt.claim.sub = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
--- EXPECTED: fails with "role cannot be self-assigned on profile creation".
--- insert into public.profiles (id, role) values (
---     '00000000-0000-0000-0000-000000000001', 'admin'
--- );
+-- EXPECTED: succeeds with 1 row - ordinary profile fields stay editable.
+update public.profiles set display_name = 'RLS probe ok'
+where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: fails with "role cannot be changed by the caller".
 -- update public.profiles set role = 'admin'
--- where id = '00000000-0000-0000-0000-000000000001';
+-- where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
--- EXPECTED: succeeds - ordinary profile fields remain owner-editable.
-update public.profiles set display_name = 'RLS probe'
-where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
+-- EXPECTED: fails with "role cannot be self-assigned on profile creation".
+-- insert into public.profiles (id, role) values (
+--     '6ce86892-8e34-499a-a7f1-5b317e1585dd', 'admin'
+-- );
 
 reset role;
-update public.profiles set display_name = null
-where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: succeeds - the service role can still assign roles.
 -- update public.profiles set role = 'clinician'
--- where id = '00000000-0000-0000-0000-000000000001';
+-- where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
+
+delete from public.profiles where id in (
+    '5afc8880-f7c4-43de-9964-f020c5026c40',
+    '6ce86892-8e34-499a-a7f1-5b317e1585dd'
+);

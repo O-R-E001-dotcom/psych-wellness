@@ -58,7 +58,7 @@ Run the whole of [`rls-checks.sql`](rls-checks.sql) after creating two test user
 Expected results:
 
 - Sections 1–9: every query named `... passed` returns `true`; cross-user reads return zero rows; audit logs and reports are inaccessible.
-- Section 11 (role escalation): the `update ... set display_name` succeeds, while the two commented role statements fail with `role cannot be self-assigned on profile creation` and `role cannot be changed by the caller`. **Uncomment one at a time, run it, then comment it again.**
+- Section 11 (role escalation): the script first seeds a `profiles` row for User A as a privileged role — without one, an `UPDATE` matches zero rows and the trigger is never evaluated. The `update ... set display_name` must then succeed, while the two commented role statements fail with `role cannot be self-assigned on profile creation` and `role cannot be changed by the caller`. **Uncomment one at a time, run it, then comment it again.**
 - Final table list: 18 tables, all with `relrowsecurity = true`.
 
 Confirm the two security migrations took effect:
