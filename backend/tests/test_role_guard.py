@@ -50,10 +50,14 @@ def test_guard_blocks_role_change_on_update(project_root: Path):
     assert "raise exception 'role cannot be changed by the caller'" in sql
 
 
-def test_profile_update_is_column_scoped(project_root: Path):
-    sql = _sql(project_root, "0003_role_guard.sql").lower()
-    assert "revoke update on public.profiles from authenticated" in sql
-    assert "grant update (display_name, locale, age_band)" in sql
+def test_profile_update_privilege_is_restored(project_root: Path):
+    # 0003's column-level grant broke ordinary profile edits; 0005 restores
+    # table-level UPDATE. The role guard must still be the security boundary.
+    guard = _sql(project_root, "0003_role_guard.sql").lower()
+    fix = _sql(project_root, "0005_profile_update_grant.sql").lower()
+    assert "grant update on public.profiles to authenticated" in fix
+    assert "create trigger profiles_role_guard" in guard
+    assert "new.role is distinct from old.role" in guard
 
 
 def test_guard_is_applied_to_the_role_column_introduced_by_0002(project_root: Path):

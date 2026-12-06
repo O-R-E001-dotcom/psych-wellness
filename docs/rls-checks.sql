@@ -16,27 +16,27 @@
 --    role, which bypasses RLS).
 insert into public.chat_history (user_id, user_message, ai_response, emotion)
 values
-    ('00000000-0000-0000-0000-000000000001', 'rls probe A', 'ok', 'neutral'),
-    ('00000000-0000-0000-0000-000000000002', 'rls probe B', 'ok', 'neutral');
+    ('5afc8880-f7c4-43de-9964-f020c5026c40', 'rls probe A', 'ok', 'neutral'),
+    ('6ce86892-8e34-499a-a7f1-5b317e1585dd', 'rls probe B', 'ok', 'neutral');
 
 -- 2. Act as USER_A. auth.uid() now resolves to USER_A.
 reset role;
 set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set request.jwt.claim.sub = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: 2 = number of rows owned by A (including the probe).
 select 'A sees own rows' as check_name,
        count(*) > 0 as passed,
        count(*) as rows
 from public.chat_history
-where user_id = '00000000-0000-0000-0000-000000000001';
+where user_id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: passed = true (zero rows returned).
 select 'A cannot read B rows' as check_name,
        count(*) = 0 as passed,
        count(*) as leaked_rows
 from public.chat_history
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 -- EXPECTED fails with: new row violates row-level security policy.
 -- Uncomment to verify manually, then comment it again before continuing.
@@ -56,14 +56,14 @@ where user_id = '00000000-0000-0000-0000-000000000002';
 select 'A cannot read B journal' as check_name,
        count(*) = 0 as passed
 from public.gratitude_journal
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 -- 4. Safety events follow the same rule (reviewers use the service role).
 -- EXPECTED: passed = true (zero rows).
 select 'A cannot read B safety events' as check_name,
        count(*) = 0 as passed
 from public.safety_events
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 -- 5. Audit logs are completely inaccessible to authenticated users.
 -- EXPECTED: fails with permission denied for table audit_logs.
@@ -96,24 +96,24 @@ order by relname;
 
 -- 9. Memory and clinical tables isolate users (run while acting as USER_A).
 set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set request.jwt.claim.sub = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: passed = true (zero rows) for each of these.
 select 'A cannot read B preferences' as check_name, count(*) = 0 as passed
 from public.user_preferences
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 select 'A cannot read B assessments' as check_name, count(*) = 0 as passed
 from public.assessments
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 select 'A cannot read B care plans' as check_name, count(*) = 0 as passed
 from public.care_plans
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 select 'A cannot read B clinician links' as check_name, count(*) = 0 as passed
 from public.clinician_links
-where user_id = '00000000-0000-0000-0000-000000000002';
+where user_id = '6ce86892-8e34-499a-a7f1-5b317e1585dd';
 
 -- 10. Generated reports are service-role only.
 -- EXPECTED: fails with permission denied for table reports.
@@ -125,7 +125,7 @@ reset role;
 -- Run these as USER_A. Each commented statement is EXPECTED to be rejected by
 -- the profiles_role_guard trigger from 0003_role_guard.sql.
 set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+set request.jwt.claim.sub = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: fails with "role cannot be self-assigned on profile creation".
 -- insert into public.profiles (id, role) values (
@@ -138,11 +138,11 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 
 -- EXPECTED: succeeds - ordinary profile fields remain owner-editable.
 update public.profiles set display_name = 'RLS probe'
-where id = '00000000-0000-0000-0000-000000000001';
+where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 reset role;
 update public.profiles set display_name = null
-where id = '00000000-0000-0000-0000-000000000001';
+where id = '5afc8880-f7c4-43de-9964-f020c5026c40';
 
 -- EXPECTED: succeeds - the service role can still assign roles.
 -- update public.profiles set role = 'clinician'
