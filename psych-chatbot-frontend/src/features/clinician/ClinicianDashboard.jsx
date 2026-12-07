@@ -33,6 +33,7 @@ const ClinicianDashboard = () => {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch; state updates happen after await
     load();
   }, [load]);
 
