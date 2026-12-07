@@ -1,5 +1,8 @@
 # Supabase setup
 
+For the step-by-step production apply/verification runbook, see
+[`docs/SUPABASE_APPLY.md`](../docs/SUPABASE_APPLY.md).
+
 ## Apply the schema
 
 With the Supabase CLI linked to your project:
@@ -10,8 +13,9 @@ supabase db seed
 ```
 
 Or paste `migrations/0001_init.sql`, `migrations/0002_credibility.sql`,
-`migrations/0003_role_guard.sql`, `migrations/0004_share_code_hash.sql` and
-`seed.sql` into the Supabase SQL editor, in that order.
+`migrations/0003_role_guard.sql`, `migrations/0004_share_code_hash.sql`,
+`migrations/0005_profile_update_grant.sql` and `seed.sql` into the Supabase SQL
+editor, in that order.
 
 `0002_credibility.sql` adds conversation memory (`user_preferences`,
 `memory_summaries`), clinical data (`assessments`, `care_plans`,
@@ -28,6 +32,10 @@ is not enough for a clinician to open it.
 `0004_share_code_hash.sql` stores only a SHA-256 digest of each share code. It
 revokes all pre-existing shares on apply because their plaintext codes cannot
 be converted — affected users must create new share codes.
+
+`0005_profile_update_grant.sql` restores table-level `UPDATE` on `profiles`
+(the column-only grant in `0003` blocked ordinary profile edits). The
+`profiles_role_guard` trigger remains the security boundary for `role`.
 
 ## Verify RLS
 
