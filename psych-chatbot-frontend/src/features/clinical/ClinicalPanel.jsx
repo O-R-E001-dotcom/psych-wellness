@@ -12,7 +12,7 @@ const ClinicalPanel = () => {
   const [progress, setProgress] = useState(null);
   const [instruments, setInstruments] = useState({});
   const [instrument, setInstrument] = useState("phq-9");
-  const [answers, setAnswers] = useState([]);
+  const [answersByInstrument, setAnswersByInstrument] = useState({});
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,16 +40,20 @@ const ClinicalPanel = () => {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async fetch; state updates happen after await
     load();
   }, [load]);
 
   const items = instruments[instrument]?.items || [];
   const options = instruments[instrument]?.options || [];
+  const answers = answersByInstrument[instrument] ?? Array(items.length).fill(0);
 
-  useEffect(() => {
-    setAnswers(Array(instruments[instrument]?.items?.length || 0).fill(0));
-    setResult(null);
-  }, [instrument, instruments]);
+  const setAnswer = (index, value) => {
+    setAnswersByInstrument((prev) => {
+      const current = prev[instrument] ?? Array(items.length).fill(0);
+      return { ...prev, [instrument]: current.map((v, i) => (i === index ? value : v)) };
+    });
+  };
 
   const submitAssessment = async () => {
     setBusy(true);
@@ -151,7 +155,10 @@ const ClinicalPanel = () => {
           {Object.keys(instruments).map((key) => (
             <button
               key={key}
-              onClick={() => setInstrument(key)}
+              onClick={() => {
+                setInstrument(key);
+                setResult(null);
+              }}
               className={`px-4 py-2 rounded-xl text-sm font-bold ${
                 instrument === key
                   ? "bg-teal-600 text-white"
@@ -185,13 +192,7 @@ const ClinicalPanel = () => {
                       name={`item-${index}`}
                       value={option.value}
                       checked={answers[index] === option.value}
-                      onChange={() =>
-                        setAnswers((prev) =>
-                          prev.map((value, i) =>
-                            i === index ? option.value : value,
-                          ),
-                        )
-                      }
+                      onChange={() => setAnswer(index, option.value)}
                     />
                     {option.label}
                   </label>
