@@ -1,11 +1,11 @@
-# ---------------------------------------------------------------------------
+﻿# ---------------------------------------------------------------------------
 # Runtime dependencies (pinned for reproducible builds)
 # ---------------------------------------------------------------------------
 # CPU-only PyTorch wheels keep the image smaller. Remove the extra index if
 # you intentionally need CUDA.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-fastapi==0.165.0
+fastapi==0.165.1
 uvicorn[standard]==0.55.0
 pydantic==2.14.4
 python-dotenv==1.2.4
@@ -15,3 +15,4 @@ transformers==5.26.0
 torch==2.15.0+cpu
 huggingface_hub==2.6.0
 safetensors==0.8.0
+
