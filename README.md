@@ -225,6 +225,10 @@ The backend serves on `8000`, the frontend on `8080`. For hot reload use
 | `MAX_MESSAGE_CHARS` | | Default `2000` |
 | `MAX_JOURNAL_CHARS` | | Default `5000` |
 | `INPUT_PRICE_PER_1K_USD` / `OUTPUT_PRICE_PER_1K_USD` | | Cost-per-active-user reporting |
+| `GEMINI_DAILY_SPEND_USD` | | Estimated daily cap; `0` disables it. LLM replies fall back when reached; crisis detection stays local |
+| `SPEND_ALERT_RATIO` | | Warn at this fraction of the cap (default `0.8`) |
+| `RATE_LIMIT_BACKEND` | | `memory` (per process) or `redis` (shared across instances) |
+| `REDIS_URL` | | Required when the Redis backend is selected |
 | `HOST` / `PORT` | | Default `0.0.0.0:8000` |
 
 `SUPABASE_KEY` is accepted as a legacy alias for the service-role key.
@@ -298,6 +302,7 @@ cross-user reads/writes are impossible. See [`supabase/README.md`](supabase/READ
 | GET/POST/PATCH | `/api/v1/admin/crisis-resources` | admin | Manage resources |
 | GET | `/api/v1/admin/model-quality` | admin | Emotion/provider mix, confidence, latency |
 | GET | `/api/v1/admin/analytics` | admin | Product metrics |
+| GET | `/api/v1/admin/observability` | admin | Process-local request metrics, estimated LLM spend, rate-limit backend |
 | POST | `/api/v1/consent` | JWT | Record consent version |
 | POST | `/api/v1/feedback` | JWT | Thumbs up/down |
 | POST | `/api/v1/nps` | JWT | NPS response |
@@ -341,6 +346,13 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the full runbook.
   every service has a healthcheck and `restart: always`.
 - The edge proxy enforces HSTS and disables buffering for the SSE endpoint.
 - Staging and production use separate env files, Supabase projects and keys.
+- Structured JSON request logs go to stdout (`request_id`, route template,
+  status, duration) with no message bodies. 500 responses include the
+  `request_id` for correlation.
+- `/api/v1/admin/observability` exposes process-local counters and estimated
+  LLM spend. Counters are per process; aggregate in the log pipeline. Set
+  `RATE_LIMIT_BACKEND=redis` with `REDIS_URL` for shared rate limits across
+  instances, and `GEMINI_DAILY_SPEND_USD` for a spend cap.
 - Infrastructure is Terraform (`deploy/terraform`); backups and the restore
   drill are in [`docs/BACKUP_DR.md`](docs/BACKUP_DR.md).
 

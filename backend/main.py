@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -59,7 +60,7 @@ from core.config import (
     MEMORY_RECENT_TURNS,
     OUTPUT_PRICE_PER_1K_USD,
     PORT,
-    RATE_LIMIT_PER_MINUTE,
+    RATE_LIMIT_BACKEND,
     STREAMING_ENABLED,
     missing_runtime_keys,
     production_guardrails,
@@ -98,15 +99,63 @@ from core.database import (
 )
 from core.i18n import locale_catalog, normalize_locale
 from core.memory import build_memory_state, detect_injection
+from core.metrics import metrics
 from core.providers import provider_chain, supported_providers
-from core.rate_limit import InMemoryRateLimiter
+from core.rate_limit import create_rate_limiter
 from core.safety import crisis_detection_agent, get_emergency_resources
+from core.spend import spend_guard
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("soulsync")
+
+
+class RequestLoggingMiddleware:
+    """Emit one structured JSON line per request, without user content."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope, receive)
+        request_id = uuid.uuid4().hex[:12]
+        request.state.request_id = request_id
+        started = time.perf_counter()
+        status = 500
+
+        async def send_with_status(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_status)
+        finally:
+            duration_ms = (time.perf_counter() - started) * 1000
+            route = scope.get("route")
+            path = getattr(route, "path", "unmatched")
+            logger.info(
+                json.dumps(
+                    {
+                        "event": "request",
+                        "request_id": request_id,
+                        "method": request.method,
+                        "path": path,
+                        "status": status,
+                        "duration_ms": round(duration_ms, 2),
+                    }
+                )
+            )
+            metrics.increment("http.requests")
+            metrics.increment(f"http.status.{status}")
+            metrics.observe_latency("http.request_ms", duration_ms)
 
 
 @asynccontextmanager
@@ -131,8 +180,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept-Language"],
 )
 
+app.add_middleware(RequestLoggingMiddleware)
+
 bearer_scheme = HTTPBearer(auto_error=False)
-rate_limiter = InMemoryRateLimiter(RATE_LIMIT_PER_MINUTE)
+rate_limiter = create_rate_limiter()
 
 # Model health is a rolling view; older turns are not needed for the console.
 MODEL_HEALTH_WINDOW_DAYS = 30
@@ -359,6 +410,7 @@ def _audit(actor_id: str | None, action: str, resource: str | None = None, **met
 
 
 def _crisis_response(locale: str) -> dict[str, Any]:
+    metrics.increment("chat.crisis_detected")
     resources = get_emergency_resources(locale)
     return {
         "reply": resources["message"],
@@ -753,6 +805,7 @@ async def submit_assessment(
     )
 
     if result["flagged"]:
+        metrics.increment("safety.events_created")
         background_tasks.add_task(
             record_safety_event,
             user.id,
@@ -1119,6 +1172,22 @@ async def admin_model_quality(user: AuthUser = Depends(get_current_user)) -> dic
     }
 
 
+@app.get("/api/v1/admin/observability")
+async def admin_observability(user: AuthUser = Depends(get_current_user)) -> dict:
+    """Process-local metrics and estimated LLM spend (admin only)."""
+
+    require_role(user, {"admin"})
+    payload = {
+        "generatedAt": datetime.now(UTC).isoformat(),
+        "rateLimitBackend": RATE_LIMIT_BACKEND,
+        "metrics": metrics.snapshot(),
+        "spend": spend_guard.snapshot(),
+        "note": "Counters are per process; aggregate across instances in the log pipeline.",
+    }
+    _audit(user.id, "admin.observability.read")
+    return payload
+
+
 @app.get("/api/v1/admin/analytics")
 async def admin_analytics(user: AuthUser = Depends(get_current_user)) -> dict:
     require_role(user, {"admin"})
@@ -1279,8 +1348,12 @@ async def delete_account(user: AuthUser = Depends(get_current_user)) -> dict:
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Unhandled error on %s", request.url.path)
-    return JSONResponse(status_code=500, content={"error": "Internal server error"})
+    request_id = getattr(request.state, "request_id", None)
+    logger.exception("Unhandled error on %s (request_id=%s)", request.url.path, request_id)
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal server error", "request_id": request_id},
+    )
 
 
 if __name__ == "__main__":

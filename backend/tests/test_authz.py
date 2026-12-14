@@ -26,6 +26,7 @@ ADMIN_READS = [
     "/api/v1/admin/crisis-resources",
     "/api/v1/admin/model-quality",
     "/api/v1/admin/analytics",
+    "/api/v1/admin/observability",
 ]
 
 ADMIN_WRITES = [
@@ -124,6 +125,14 @@ def test_admin_can_list_safety_events(login, monkeypatch):
     response = login("admin").get("/api/v1/admin/safety-events")
     assert response.status_code == 200
     assert response.json()["events"] == [{"id": "evt-1"}]
+
+
+def test_admin_can_read_observability(login, monkeypatch):
+    monkeypatch.setattr("main._audit", lambda *a, **k: None)
+    response = login("admin").get("/api/v1/admin/observability")
+    assert response.status_code == 200
+    assert "metrics" in response.json()
+    assert "spend" in response.json()
 
 
 def _record_scoped_reads(monkeypatch) -> list[dict]:

@@ -97,6 +97,16 @@ STREAMING_ENABLED = _bool("STREAMING_ENABLED", True)
 INPUT_PRICE_PER_1K_USD = float(os.getenv("INPUT_PRICE_PER_1K_USD", "0.0001"))
 OUTPUT_PRICE_PER_1K_USD = float(os.getenv("OUTPUT_PRICE_PER_1K_USD", "0.0004"))
 
+# --- Observability and cost controls ---------------------------------------
+# 0 disables the daily cap. Estimates use the prices above; they are reporting
+# figures, not provider invoices.
+GEMINI_DAILY_SPEND_USD = float(os.getenv("GEMINI_DAILY_SPEND_USD", "0"))
+SPEND_ALERT_RATIO = float(os.getenv("SPEND_ALERT_RATIO", "0.8"))
+
+# "memory" (default) is per-process; "redis" shares limits across instances.
+RATE_LIMIT_BACKEND = os.getenv("RATE_LIMIT_BACKEND", "memory").strip().lower()
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+
 
 def missing_runtime_keys() -> list[str]:
     """Return required keys that are absent, for a clear startup warning."""
