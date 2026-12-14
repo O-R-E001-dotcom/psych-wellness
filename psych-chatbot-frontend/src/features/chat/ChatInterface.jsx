@@ -2,6 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { addLocalMessage, streamMessage } from "./chatSlice";
 import { useI18n } from "../../i18n";
+import { apiFetch } from "../../services/api";
+
+// Must match the version served in the Privacy Policy / consent record.
+const CONSENT_VERSION = "2026-02";
 
 const ChatWindow = ({ userId }) => {
   const [input, setInput] = useState("");
@@ -11,6 +15,8 @@ const ChatWindow = ({ userId }) => {
   const [hasConsented, setHasConsented] = useState(
     localStorage.getItem(consentKey) === "true",
   );
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentError, setConsentError] = useState("");
 
   const dispatch = useDispatch();
   const scrollRef = useRef();
@@ -38,9 +44,23 @@ const ChatWindow = ({ userId }) => {
     scrollRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [history, loading]);
 
-  const handleConsent = () => {
-    localStorage.setItem(consentKey, "true");
-    setHasConsented(true);
+  const handleConsent = async () => {
+    setConsentBusy(true);
+    setConsentError("");
+    try {
+      // Record consent server-side before unlocking chat. localStorage is only
+      // a UI convenience; the audit trail lives in the `consents` table.
+      await apiFetch("/api/v1/consent", {
+        method: "POST",
+        body: JSON.stringify({ version: CONSENT_VERSION, method: "web" }),
+      });
+      localStorage.setItem(consentKey, "true");
+      setHasConsented(true);
+    } catch (err) {
+      setConsentError(err.message || t("chat.consentError"));
+    } finally {
+      setConsentBusy(false);
+    }
   };
 
   const handleSend = (e) => {
@@ -81,11 +101,17 @@ const ChatWindow = ({ userId }) => {
         <p className="text-sm text-gray-500 mb-6 max-w-sm">
           {t("chat.consentBody")}
         </p>
+        {consentError && (
+          <p role="alert" className="mb-3 text-sm text-red-600">
+            {consentError}
+          </p>
+        )}
         <button
           onClick={handleConsent}
-          className="bg-teal-600 text-white px-10 py-3 rounded-full font-bold hover:bg-teal-700 transition shadow-lg shadow-teal-100"
+          disabled={consentBusy}
+          className="bg-teal-600 text-white px-10 py-3 rounded-full font-bold hover:bg-teal-700 transition shadow-lg shadow-teal-100 disabled:bg-slate-300"
         >
-          {t("chat.accept")}
+          {consentBusy ? t("chat.accepting") : t("chat.accept")}
         </button>
       </div>
     );

@@ -16,6 +16,7 @@ import { clearChat, fetchChatHistory } from "./features/chat/chatSlice";
 import ClinicalPanel from "./features/clinical/ClinicalPanel";
 import ClinicianDashboard from "./features/clinician/ClinicianDashboard";
 import AdminConsole from "./features/admin/AdminConsole";
+import PrivacyControls from "./features/privacy/PrivacyControls";
 import { useI18n } from "./i18n";
 import { apiFetch } from "./services/api";
 
@@ -409,6 +410,7 @@ const App = () => {
                   ? [["clinician", t("nav.clinician")]]
                   : []),
                 ...(role === "admin" ? [["admin", t("nav.admin")]] : []),
+                ["privacy", t("nav.privacy")],
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -455,6 +457,7 @@ const App = () => {
             {view === "clinical" && <ClinicalPanel />}
             {view === "clinician" && <ClinicianDashboard />}
             {view === "admin" && <AdminConsole />}
+            {view === "privacy" && <PrivacyControls />}
             {/* Add this for the Legal view */}
             {view === "terms" && <LegalPage type="terms" onBack={() => setView('chat')}/>}
             {view === "privacy" && <LegalPage type="privacy" onBack={() => setView('chat')}/>}
