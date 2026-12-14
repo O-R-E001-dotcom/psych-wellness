@@ -25,7 +25,7 @@ Data is stored in Supabase (PostgreSQL) with row-level security so one user cann
 We keep chat and journal data while your account is active. You can export or delete your account at any time. Safety events may be retained for a limited period for clinical governance and legal compliance.
 
 ## 6. Your rights
-Under the Nigeria Data Protection Act 2023 you may request access, correction, export, or deletion of your data. Use the export/delete controls in the app or contact us at privacy@soulsync.example.
+Under the Nigeria Data Protection Act 2023 you may request access, correction, export, or deletion of your data. Use the export/delete controls in the app or contact us at privacy@soulsync.example. When you first accept the in-app notice, we record the consent version and method in our database; clearing browser storage alone does not withdraw that consent.
 
 ## 7. Children
 SoulSync is not intended for children under 18 without a parent or guardian. If you are under 18, please use the service with a trusted adult.
