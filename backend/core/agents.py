@@ -33,6 +33,7 @@ from .memory import (
     should_roll_summary,
 )
 from .providers import generate_with_fallback, stream_with_fallback
+from .spend import spend_guard
 
 logger = logging.getLogger(__name__)
 
@@ -152,12 +153,14 @@ async def process_hybrid_ai(
     )
 
     try:
+        spend_guard.check()
         reply, provider = await generate_with_fallback(
             system_instruction=system_instruction(locale),
             prompt=prompt,
             temperature=0.4,
             max_output_tokens=512,
         )
+        spend_guard.record(len(prompt), len(reply))
     except Exception:
         logger.exception("All LLM providers failed")
         reply, provider = FALLBACK_REPLY, "none"
@@ -187,13 +190,18 @@ async def stream_hybrid_ai(
         memory_block=memory_block,
         injection_suspected=injection_suspected,
     )
+    spend_guard.check()
+    output_chars = 0
     async for event in stream_with_fallback(
         system_instruction=system_instruction(locale),
         prompt=prompt,
         temperature=0.4,
         max_output_tokens=512,
     ):
+        if event.get("event") == "delta":
+            output_chars += len(event.get("data", {}).get("text", ""))
         yield event
+    spend_guard.record(len(prompt), output_chars)
 
 
 async def generate_weekly_summary(

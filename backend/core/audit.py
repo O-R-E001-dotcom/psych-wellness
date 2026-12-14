@@ -21,6 +21,7 @@ SENSITIVE_ACTIONS = {
     "admin.safety_event.review",
     "admin.resources.write",
     "admin.analytics.read",
+    "admin.observability.read",
     "clinician.report.read",
     "clinician.share.create",
     "clinician.share.revoke",
