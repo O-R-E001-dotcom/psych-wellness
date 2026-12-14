@@ -385,6 +385,9 @@ user-facing RLS policy.
 - **Self-harm protocol.** Any positive PHQ-9 item 9 flags the result, creates a
   `safety_events` row and returns crisis contacts. The score is never presented
   alone.
+- **Human review.** The draft triage and escalation workflow is in
+  [`docs/CLINICAL_SAFETY_SOP.md`](docs/CLINICAL_SAFETY_SOP.md). It requires
+  clinical sign-off and named on-call contacts before a public pilot.
 - **CBT modules** carry an evidence base and explicit contraindications.
 - **Translations.** Pidgin/Yoruba/Hausa/Igbo clinical and crisis wording is a
   first pass and must be reviewed by native-speaking clinicians. Screening
