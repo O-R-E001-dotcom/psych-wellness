@@ -5,14 +5,15 @@
 # you intentionally need CUDA.
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-fastapi==0.165.1
-uvicorn[standard]==0.55.0
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
 pydantic==2.14.4
 python-dotenv==1.2.4
 supabase==2.34.1
-google-genai==1.61.0
+google-genai==3.7.0
 transformers==5.26.0
 torch==2.15.0+cpu
 huggingface_hub==2.6.0
 safetensors==0.8.0
+
 
