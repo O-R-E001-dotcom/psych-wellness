@@ -413,4 +413,6 @@ Still needed before a public pilot:
 - Real-world evaluation of the crisis classifier (sensitivity/specificity)
 - Distributed rate limiting and a durable retry queue for multi-instance deploys
 - Closing the dependency advisories in [`docs/SECURITY-DEBT.md`](docs/SECURITY-DEBT.md)
-- Pilot study and outcome evidence; DPIA and provider DPAs
+- Pilot study and outcome evidence; DPIA and provider DPAs. See the draft
+  [`docs/PILOT_EVALUATION.md`](docs/PILOT_EVALUATION.md) for design, outcomes,
+  safety gates and reporting rules.
