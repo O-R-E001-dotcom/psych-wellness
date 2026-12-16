@@ -18,7 +18,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE_DIR))
 
-from core.outbox import reclaim_stale_jobs, run_once
+from core.outbox import cleanup_finished_jobs, reclaim_stale_jobs, run_once
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("soulsync.worker")
@@ -42,6 +42,10 @@ def main(argv: list[str] | None = None) -> int:
                 reclaimed = reclaim_stale_jobs()
                 if reclaimed:
                     logger.warning("Reclaimed %s stale jobs", reclaimed)
+            if ticks % (stale_every * 10) == 0:
+                removed = cleanup_finished_jobs()
+                if removed:
+                    logger.info("Cleaned %s finished job rows", removed)
             ticks += 1
             time.sleep(args.poll_seconds)
     except KeyboardInterrupt:

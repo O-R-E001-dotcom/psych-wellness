@@ -90,3 +90,7 @@ def test_outbox_migration_is_service_role_only(project_root: Path):
         line.strip().startswith("create policy") for line in sql.splitlines()
     )
     assert "grant execute on function public.claim_jobs" in sql
+    cleanup = (project_root / "supabase" / "migrations" / "0007_job_cleanup.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "cleanup_finished_jobs" in cleanup
