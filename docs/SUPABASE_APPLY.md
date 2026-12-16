@@ -1,4 +1,4 @@
-# Applying Supabase migrations (0001 → 0005)
+# Applying Supabase migrations (0001 → 0006)
 
 Run against a staging project first. **`0004_share_code_hash.sql` is destructive by design**: it revokes every active clinician share code, because plaintext codes cannot be converted to digests without the original code. Users must generate new codes after it runs.
 
@@ -47,7 +47,8 @@ Paste each file **separately, in this order**:
 3. `supabase/migrations/0003_role_guard.sql`
 4. `supabase/migrations/0004_share_code_hash.sql`
 5. `supabase/migrations/0005_profile_update_grant.sql`
-6. `supabase/seed.sql`
+6. `supabase/migrations/0006_jobs_outbox.sql`
+7. `supabase/seed.sql`
 
 Stop and investigate on any error. If `0004` reports that column `code` does not exist, it was already applied — skip it.
 

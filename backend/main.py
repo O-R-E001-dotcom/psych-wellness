@@ -27,6 +27,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from core import outbox
 from core.agents import (
     FALLBACK_REPLY,
     classify_emotion,
@@ -85,13 +86,13 @@ from core.database import (
     load_module_progress,
     load_user_preferences,
     record_report,
-    record_safety_event,
+    record_safety_event,  # noqa: F401 - resolved dynamically in schedule_job
     revoke_clinician_share,
-    save_analytics_event,
-    save_assessment,
+    save_analytics_event,  # noqa: F401 - resolved dynamically in schedule_job
+    save_assessment,  # noqa: F401 - resolved dynamically in schedule_job
     save_care_plan,
-    save_chat_to_db,
-    save_feedback,
+    save_chat_to_db,  # noqa: F401 - resolved dynamically in schedule_job
+    save_feedback,  # noqa: F401 - resolved dynamically in schedule_job
     save_memory_summary,
     save_user_preferences,
     subject_rows,
@@ -184,6 +185,12 @@ app.add_middleware(RequestLoggingMiddleware)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 rate_limiter = create_rate_limiter()
+
+def schedule_job(background_tasks: BackgroundTasks, job_type: str, args: list[Any]) -> None:
+    """Durably enqueue a write, keeping the module-level handler patchable."""
+
+    outbox.schedule_job(background_tasks, job_type, args, globals()[job_type])
+
 
 # Model health is a rolling view; older turns are not needed for the console.
 MODEL_HEALTH_WINDOW_DAYS = 30
@@ -489,14 +496,17 @@ async def handle_chat(
     )
 
     if crisis_detection_agent(payload.message):
-        background_tasks.add_task(
-            record_safety_event,
-            user.id,
-            "high",
-            "keyword",
-            "emergency_resources_returned",
-            payload.message,
-            user.token,
+        schedule_job(
+            background_tasks,
+            "record_safety_event",
+            [
+                user.id,
+                "high",
+                "keyword",
+                "emergency_resources_returned",
+                payload.message,
+                user.token,
+            ],
         )
         return _crisis_response(locale)
 
@@ -512,20 +522,25 @@ async def handle_chat(
         injection_suspected=bool(injection),
     )
 
-    background_tasks.add_task(
-        save_chat_to_db,
-        user.id,
-        payload.message,
-        ai_result["reply"],
-        ai_result["emotion_label"],
-        ai_result.get("confidence"),
-        ai_result.get("model"),
-        user.token,
-        locale,
+    schedule_job(
+        background_tasks,
+        "save_chat_to_db",
+        [
+            user.id,
+            payload.message,
+            ai_result["reply"],
+            ai_result["emotion_label"],
+            ai_result.get("confidence"),
+            ai_result.get("model"),
+            user.token,
+            locale,
+        ],
     )
     background_tasks.add_task(_maybe_roll_summary, user)
-    background_tasks.add_task(
-        save_analytics_event, "chat.message", {"locale": locale}, user.id, user.token
+    schedule_job(
+        background_tasks,
+        "save_analytics_event",
+        ["chat.message", {"locale": locale}, user.id, user.token],
     )
 
     return {
@@ -562,14 +577,17 @@ async def handle_chat_stream(
     )
 
     if crisis_detection_agent(payload.message):
-        background_tasks.add_task(
-            record_safety_event,
-            user.id,
-            "high",
-            "keyword",
-            "emergency_resources_returned",
-            payload.message,
-            user.token,
+        schedule_job(
+            background_tasks,
+            "record_safety_event",
+            [
+                user.id,
+                "high",
+                "keyword",
+                "emergency_resources_returned",
+                payload.message,
+                user.token,
+            ],
         )
         crisis = _crisis_response(locale)
 
@@ -618,25 +636,26 @@ async def handle_chat_stream(
 
         reply = "".join(chunks).strip() or FALLBACK_REPLY
         latency_ms = int((time.monotonic() - started) * 1000)
-        background_tasks.add_task(
-            save_chat_to_db,
-            user.id,
-            payload.message,
-            reply,
-            emotion,
-            round(confidence, 4),
-            provider,
-            user.token,
-            locale,
-            latency_ms,
+        schedule_job(
+            background_tasks,
+            "save_chat_to_db",
+            [
+                user.id,
+                payload.message,
+                reply,
+                emotion,
+                round(confidence, 4),
+                provider,
+                user.token,
+                locale,
+                latency_ms,
+            ],
         )
         background_tasks.add_task(_maybe_roll_summary, user)
-        background_tasks.add_task(
-            save_analytics_event,
-            "chat.stream",
-            {"locale": locale, "latency_ms": latency_ms},
-            user.id,
-            user.token,
+        schedule_job(
+            background_tasks,
+            "save_analytics_event",
+            ["chat.stream", {"locale": locale, "latency_ms": latency_ms}, user.id, user.token],
         )
         yield _sse(
             "done",
@@ -793,27 +812,33 @@ async def submit_assessment(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    background_tasks.add_task(
-        save_assessment,
-        user.id,
-        payload.instrument,
-        payload.answers,
-        result["score"],
-        result["severity"],
-        result["flagged"],
-        user.token,
+    schedule_job(
+        background_tasks,
+        "save_assessment",
+        [
+            user.id,
+            payload.instrument,
+            payload.answers,
+            result["score"],
+            result["severity"],
+            result["flagged"],
+            user.token,
+        ],
     )
 
     if result["flagged"]:
         metrics.increment("safety.events_created")
-        background_tasks.add_task(
-            record_safety_event,
-            user.id,
-            "high",
-            "assessment",
-            "phq9_self_harm_item_positive",
-            None,
-            user.token,
+        schedule_job(
+            background_tasks,
+            "record_safety_event",
+            [
+                user.id,
+                "high",
+                "assessment",
+                "phq9_self_harm_item_positive",
+                None,
+                user.token,
+            ],
         )
         result["resources"] = get_emergency_resources(DEFAULT_LOCALE)["contacts"]
 
@@ -1262,13 +1287,10 @@ async def submit_feedback(
     background_tasks: BackgroundTasks,
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
-    background_tasks.add_task(
-        save_feedback,
-        user.id,
-        payload.rating,
-        payload.chat_id,
-        payload.reason,
-        user.token,
+    schedule_job(
+        background_tasks,
+        "save_feedback",
+        [user.id, payload.rating, payload.chat_id, payload.reason, user.token],
     )
     return {"status": "accepted"}
 
@@ -1292,8 +1314,10 @@ async def track_event(
     background_tasks: BackgroundTasks,
     user: AuthUser = Depends(get_current_user),
 ) -> dict:
-    background_tasks.add_task(
-        save_analytics_event, payload.name, payload.properties, user.id, user.token
+    schedule_job(
+        background_tasks,
+        "save_analytics_event",
+        [payload.name, payload.properties, user.id, user.token],
     )
     return {"status": "accepted"}
 

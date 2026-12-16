@@ -19,6 +19,22 @@ services:
     networks:
       - wellness-net
 
+  worker:
+    build:
+      context: ./backend
+      args:
+        EMOTION_MODEL_ID: ${EMOTION_MODEL_ID:-j-hartmann/emotion-english-distilroberta-base}
+        EMOTION_MODEL_REVISION: ${EMOTION_MODEL_REVISION:-main}
+    command: python scripts/run_worker.py
+    env_file:
+      - ./backend/.env
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - wellness-net
+
   frontend:
     build:
       context: ./psych-chatbot-frontend

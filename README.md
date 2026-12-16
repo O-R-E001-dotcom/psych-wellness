@@ -105,6 +105,7 @@ account deletion, and the audited clinician/admin consoles only.
 │   ├── migrations/0003_role_guard.sql  # Blocks self-assigned admin/clinician roles
 │   ├── migrations/0004_share_code_hash.sql # Hashes clinician share codes
 │   ├── migrations/0005_profile_update_grant.sql # Restores profile UPDATE grant
+│   ├── migrations/0006_jobs_outbox.sql # Durable retry queue
 │   ├── seed.sql                      # Crisis resources
 │   └── README.md
 ├── deploy/
@@ -153,9 +154,9 @@ supabase db seed
 
 Or paste `supabase/migrations/0001_init.sql`, `0002_credibility.sql`,
 `0003_role_guard.sql`, `0004_share_code_hash.sql`,
-`0005_profile_update_grant.sql` and `seed.sql` into the Supabase SQL editor, in
-that order. `0003` and `0004` are security-critical; `0004` revokes any
-pre-existing share codes.
+`0005_profile_update_grant.sql`, `0006_jobs_outbox.sql` and `seed.sql` into the
+Supabase SQL editor, in that order. `0003` and `0004` are security-critical;
+`0004` revokes any pre-existing share codes.
 
 ### 2. Download the emotion model
 
@@ -353,6 +354,9 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the full runbook.
   LLM spend. Counters are per process; aggregate in the log pipeline. Set
   `RATE_LIMIT_BACKEND=redis` with `REDIS_URL` for shared rate limits across
   instances, and `GEMINI_DAILY_SPEND_USD` for a spend cap.
+- A `worker` container runs the durable job queue alongside the API; see
+  [`docs/BACKGROUND_JOBS.md`](docs/BACKGROUND_JOBS.md). Apply migration `0006`
+  before enabling it.
 - Infrastructure is Terraform (`deploy/terraform`); backups and the restore
   drill are in [`docs/BACKUP_DR.md`](docs/BACKUP_DR.md).
 
