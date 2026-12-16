@@ -27,8 +27,11 @@ Memory-summary rolling remains a fast-path-only task (best effort).
 5. Rows left `running` by a dead worker are reclaimed after 300 s.
 
 The outbox table, RPC functions and grants live in
-`supabase/migrations/0006_jobs_outbox.sql`. There are **no user RLS policies** —
-only the service role can access jobs.
+`supabase/migrations/0006_jobs_outbox.sql`, with cleanup in
+`supabase/migrations/0007_job_cleanup.sql`. There are **no user RLS policies** —
+only the service role can access jobs. Finished or dead rows older than 7 days
+are deleted by the worker so job payloads (which can include message text) are
+not retained indefinitely.
 
 ## Running the worker
 

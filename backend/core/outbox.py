@@ -87,6 +87,19 @@ def reclaim_stale_jobs() -> int:
         return 0
 
 
+def cleanup_finished_jobs(days: int = 7) -> int:
+    """Delete old done/dead rows so payloads are not retained indefinitely."""
+
+    try:
+        response = get_admin_client().rpc(
+            "cleanup_finished_jobs", {"p_days": days}
+        ).execute()
+        return int((response.data or [0])[0]) if response.data else 0
+    except Exception:
+        logger.exception("Could not clean up finished jobs")
+        return 0
+
+
 async def execute_job(
     job_id: str, job_type: str, args: list[Any], handler: Callable[..., Any] | None = None
 ) -> None:

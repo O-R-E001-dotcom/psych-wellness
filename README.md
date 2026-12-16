@@ -106,6 +106,7 @@ account deletion, and the audited clinician/admin consoles only.
 │   ├── migrations/0004_share_code_hash.sql # Hashes clinician share codes
 │   ├── migrations/0005_profile_update_grant.sql # Restores profile UPDATE grant
 │   ├── migrations/0006_jobs_outbox.sql # Durable retry queue
+│   ├── migrations/0007_job_cleanup.sql # Job payload retention limit
 │   ├── seed.sql                      # Crisis resources
 │   └── README.md
 ├── deploy/
@@ -154,9 +155,10 @@ supabase db seed
 
 Or paste `supabase/migrations/0001_init.sql`, `0002_credibility.sql`,
 `0003_role_guard.sql`, `0004_share_code_hash.sql`,
-`0005_profile_update_grant.sql`, `0006_jobs_outbox.sql` and `seed.sql` into the
-Supabase SQL editor, in that order. `0003` and `0004` are security-critical;
-`0004` revokes any pre-existing share codes.
+`0005_profile_update_grant.sql`, `0006_jobs_outbox.sql`,
+`0007_job_cleanup.sql` and `seed.sql` into the Supabase SQL editor, in that
+order. `0003` and `0004` are security-critical; `0004` revokes any pre-existing
+share codes.
 
 ### 2. Download the emotion model
 
@@ -374,6 +376,11 @@ rotation, [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) for the threat model,
 and [`docs/INCIDENT_RESPONSE.md`](docs/INCIDENT_RESPONSE.md) for the incident
 plan. Key rotation is a manual, provider-side action — removing a key from
 `HEAD` is not sufficient.
+
+The data-flow inventory and DPIA draft are in
+[`docs/DPIA_DRAFT.md`](docs/DPIA_DRAFT.md); it needs legal/DPO completion before
+pilot. Translation and crisis-language review materials are in
+[`docs/TRANSLATION_REVIEW_PACK.md`](docs/TRANSLATION_REVIEW_PACK.md).
 
 Sensitive-data access (`account.export`, `account.delete`, clinician report
 reads, every admin read/write) is written to `audit_logs`, which has no

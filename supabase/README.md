@@ -14,8 +14,8 @@ supabase db seed
 
 Or paste `migrations/0001_init.sql`, `migrations/0002_credibility.sql`,
 `migrations/0003_role_guard.sql`, `migrations/0004_share_code_hash.sql`,
-`migrations/0005_profile_update_grant.sql`, `migrations/0006_jobs_outbox.sql`
-and `seed.sql` into the Supabase SQL editor, in that order.
+`migrations/0005_profile_update_grant.sql`, `migrations/0006_jobs_outbox.sql`, `migrations/0007_job_cleanup.sql` and
+`seed.sql` into the Supabase SQL editor, in that order.
 
 `0002_credibility.sql` adds conversation memory (`user_preferences`,
 `memory_summaries`), clinical data (`assessments`, `care_plans`,
@@ -39,6 +39,7 @@ be converted — affected users must create new share codes.
 
 `0006_jobs_outbox.sql` adds the durable job queue and its RPC functions. It has
 no user policies; only the service role can read or write jobs.
+`0007_job_cleanup.sql` deletes finished job rows after 7 days.
 
 ## Verify RLS
 
