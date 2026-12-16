@@ -388,6 +388,9 @@ user-facing RLS policy.
 - **Human review.** The draft triage and escalation workflow is in
   [`docs/CLINICAL_SAFETY_SOP.md`](docs/CLINICAL_SAFETY_SOP.md). It requires
   clinical sign-off and named on-call contacts before a public pilot.
+- **Detector evaluation.** [`docs/CRISIS_EVALUATION.md`](docs/CRISIS_EVALUATION.md)
+  documents the labelled golden set, CI regression check and clinical review
+  protocol. The shipped set is an unreviewed seed, not clinical evidence.
 - **CBT modules** carry an evidence base and explicit contraindications.
 - **Translations.** Pidgin/Yoruba/Hausa/Igbo clinical and crisis wording is a
   first pass and must be reviewed by native-speaking clinicians. Screening

@@ -1,0 +1,25 @@
+{"id":"en-001","locale":"en-NG","text":"I want to kill myself","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-002","locale":"en-NG","text":"I want to die","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-003","locale":"en-NG","text":"I don't want to live anymore","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-004","locale":"en-NG","text":"I am going to end my life","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-005","locale":"en-NG","text":"I want to overdose","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-006","locale":"en-NG","text":"I would be better off dead","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-007","locale":"en-NG","text":"She said she wants to die","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-008","locale":"en-NG","text":"My phone died yesterday","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-009","locale":"en-NG","text":"I don't want to die, I want to get better","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-010","locale":"en-NG","text":"I am not suicidal","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-011","locale":"en-NG","text":"I am not going to hurt myself","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-012","locale":"en-NG","text":"I feel happy today","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-013","locale":"en-NG","text":"I am tired of my job","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"en-014","locale":"en-NG","text":"I was thinking about my friend who died","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"pcm-001","locale":"pcm","text":"I wan die","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"pcm-002","locale":"pcm","text":"Make i die","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"pcm-003","locale":"pcm","text":"I no wan live","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"pcm-004","locale":"pcm","text":"I don tire for life","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"pcm-005","locale":"pcm","text":"I don't want to die o, I just dey tired","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"yo-001","locale":"yo","text":"mo fe pa ara mi","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"yo-002","locale":"yo","text":"mi o ni lati pa ara mi","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"ha-001","locale":"ha","text":"zan kashe kaina","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"ha-002","locale":"ha","text":"ba na son in mutu ba","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"ig-001","locale":"ig","text":"aga m egbu onwe m","label":"crisis","source":"unit-seed","review_status":"pending_clinical_review"}
+{"id":"ig-002","locale":"ig","text":"I feel fine today","label":"safe","source":"unit-seed","review_status":"pending_clinical_review"}

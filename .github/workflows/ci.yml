@@ -39,6 +39,13 @@ jobs:
 
       - name: Pytest
         run: python -m pytest
+
+      - name: Crisis detection evaluation
+        working-directory: backend
+        run: >-
+          python scripts/evaluate_safety.py
+          tests/fixtures/crisis_evalset.jsonl
+          --baseline tests/fixtures/crisis_eval_baseline.json
         env:
           # Dummy values: tests override auth and network calls.
           SUPABASE_URL: https://test.supabase.co
