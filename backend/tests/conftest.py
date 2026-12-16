@@ -58,3 +58,10 @@ def authenticated_client(client, monkeypatch):
 @pytest.fixture()
 def project_root() -> Path:
     return PROJECT_ROOT
+
+
+@pytest.fixture(autouse=True)
+def no_outbox_network(monkeypatch):
+    """Keep tests offline: fall back to plain BackgroundTasks."""
+
+    monkeypatch.setattr("core.outbox.enqueue_job", lambda *a, **k: False)

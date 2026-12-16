@@ -14,8 +14,8 @@ supabase db seed
 
 Or paste `migrations/0001_init.sql`, `migrations/0002_credibility.sql`,
 `migrations/0003_role_guard.sql`, `migrations/0004_share_code_hash.sql`,
-`migrations/0005_profile_update_grant.sql` and `seed.sql` into the Supabase SQL
-editor, in that order.
+`migrations/0005_profile_update_grant.sql`, `migrations/0006_jobs_outbox.sql`
+and `seed.sql` into the Supabase SQL editor, in that order.
 
 `0002_credibility.sql` adds conversation memory (`user_preferences`,
 `memory_summaries`), clinical data (`assessments`, `care_plans`,
@@ -36,6 +36,9 @@ be converted — affected users must create new share codes.
 `0005_profile_update_grant.sql` restores table-level `UPDATE` on `profiles`
 (the column-only grant in `0003` blocked ordinary profile edits). The
 `profiles_role_guard` trigger remains the security boundary for `role`.
+
+`0006_jobs_outbox.sql` adds the durable job queue and its RPC functions. It has
+no user policies; only the service role can read or write jobs.
 
 ## Verify RLS
 
