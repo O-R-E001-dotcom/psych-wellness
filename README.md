@@ -406,7 +406,8 @@ user-facing RLS policy.
 - **Translations.** Pidgin/Yoruba/Hausa/Igbo clinical and crisis wording is a
   first pass and must be reviewed by native-speaking clinicians. Screening
   instruments are **not** translated. See
-  [`docs/I18N_REVIEW.md`](docs/I18N_REVIEW.md).
+  [`docs/I18N_REVIEW.md`](docs/I18N_REVIEW.md) and the required validation path
+  in [`docs/INSTRUMENT_TRANSLATION_PROTOCOL.md`](docs/INSTRUMENT_TRANSLATION_PROTOCOL.md).
 
 ---
 
