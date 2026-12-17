@@ -91,6 +91,8 @@ def test_unknown_instrument_is_rejected():
 
 def test_instrument_catalogue_lists_licensing():
     catalogue = {entry["id"]: entry for entry in instrument_catalog()}
+    # Deliberate gate: add a translated instrument only after the validation
+    # protocol in docs/INSTRUMENT_TRANSLATION_PROTOCOL.md is signed off.
     assert set(catalogue) == {"phq-9", "gad-7"}
     assert catalogue["phq-9"]["licensing"]["terms"]
 
