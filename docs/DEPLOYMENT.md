@@ -19,8 +19,11 @@ edge (nginx, deploy/nginx/nginx.conf)
                         └── local emotion model
 ```
 
-Only `edge` publishes host ports. Backend and frontend are reachable only on the
-internal Docker network.
+A `worker` container runs `scripts/run_worker.py` alongside the API and drains
+`jobs_outbox` with `FOR UPDATE SKIP LOCKED`. Run one worker per deployment.
+
+Only `edge` publishes host ports. Backend, frontend and worker are reachable
+only on the internal Docker network.
 
 ## 1. Build inputs
 
@@ -67,9 +70,14 @@ Apply migrations in order against each project:
 
 ```bash
 supabase link --project-ref <ref>
-supabase db push        # applies 0001_init.sql, 0002_credibility.sql
+supabase db push        # applies 0001–0007
 supabase db seed
 ```
+
+For a fresh project you can instead paste `supabase/apply_all.sql` once (it
+contains all seven migrations plus the seed). See `docs/SUPABASE_APPLY.md`.
+Apply `0003` and `0004` at minimum: they block role self-assignment and hash
+share codes. `0006` and `0007` are required by the worker.
 
 Then set roles for staff accounts:
 
@@ -92,9 +100,22 @@ docker compose --env-file deploy/env/production.env \
 Compose enforces:
 
 - `restart: always`
-- healthchecks on all three services, with `depends_on: condition: service_healthy`
+- healthchecks on edge, backend and frontend, with `depends_on: condition: service_healthy`; the worker depends on a healthy backend
 - `no-new-privileges` on the app containers
 - non-root images (backend `appuser` uid 10001, frontend `nginx-unprivileged`)
+
+Set in the backend runtime env file before production:
+
+- `GEMINI_DAILY_SPEND_USD` — estimated daily LLM cap (`0` disables it)
+- `RATE_LIMIT_BACKEND=redis` and `REDIS_URL` **only** when running multiple backend instances
+- `ADMIN_EMAILS` — at least one reviewer, or `production_guardrails()` will warn at startup
+
+Check the worker after startup:
+
+```bash
+docker compose --env-file deploy/env/production.env \
+  -f docker-compose.prod.yml logs -f worker
+```
 
 ## 6. Smoke test
 
@@ -116,7 +137,9 @@ curl -N -X POST https://app.example.com/api/v1/chat/stream \
 Then in the browser: sign in, send a message (tokens should appear
 progressively), trigger a crisis phrase and confirm the localized resource
 modal, switch language, take a PHQ-9, and open the admin console with an admin
-account. Check `/api/v1/admin/model-quality` for provider mix and latency.
+account. Check `/api/v1/admin/model-quality` for provider mix and latency and
+`/api/v1/admin/observability` for request metrics and estimated spend. Confirm
+worker progress in its logs and that `jobs_outbox` has no growing backlog.
 
 ## 7. Rollback
 
